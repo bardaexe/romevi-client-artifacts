@@ -369,6 +369,13 @@ pub fn load(path: PathBuf) {
     });
 }
 
+/// Explicit output override for startup compatibility; absent for native size.
+pub fn output_size_override() -> Option<(u32, u32)> {
+    state().as_ref()?.opts.iter()
+        .find(|option| matches!(option.def.target, Target::OutputSize { .. }))
+        .and_then(Opt::written).map(size_of)
+}
+
 /// The title's settings manager is hooked: its apply always, its update's
 /// condition if `live` (else every change waits for the next start).
 pub fn hooked(manager: &'static SettingsManager, live: bool) {

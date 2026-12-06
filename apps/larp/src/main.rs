@@ -12,6 +12,7 @@ mod inspect;
 mod mips;
 mod pieces;
 mod run;
+mod resolution_pool;
 mod shader;
 mod subrender;
 mod translate;

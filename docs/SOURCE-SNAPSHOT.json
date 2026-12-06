@@ -60,7 +60,7 @@
     },
     {
       "path": "apps/larp/src/main.rs",
-      "sha256": "d1f74fb365a2a271ccbd9c828a89e74d896f0355749fbf25fde25dcc3b0cb3f8"
+      "sha256": "9b651a55782602e8ddb76b7e36f45f36a4707e45bfb820934b95b43c0d81160f"
     },
     {
       "path": "apps/larp/src/mips.rs",
@@ -71,8 +71,12 @@
       "sha256": "24889755fb0d9e63422c90fb4df53e371719ee76de709d7dbd6af9b888c408a2"
     },
     {
+      "path": "apps/larp/src/resolution_pool.rs",
+      "sha256": "b8660902488bac0cd422813d17b7e8e3eda297e4ef1d44ea5ad3663da89a580e"
+    },
+    {
       "path": "apps/larp/src/run.rs",
-      "sha256": "c0a19b8eb9e3fa3a069d6c06a3471dd6dc0770b1de626fa077d570310dd4fbd5"
+      "sha256": "02c0a627d6211c525c82189503dfe7101aa2bb16d0bf5cf0535116f36292535a"
     },
     {
       "path": "apps/larp/src/shader.rs",
@@ -872,7 +876,7 @@
     },
     {
       "path": "crates/larp-hle/src/settings.rs",
-      "sha256": "923c143985828329b85b72877b5e44bd4a0f3403aad42817a9e7ffe7895dbef8"
+      "sha256": "15ca8803d8a8c74c8358fe435d97e08d382c3a86ba2d9c4a8984f71f95597cde"
     },
     {
       "path": "crates/larp-hle/src/settings/file.rs",

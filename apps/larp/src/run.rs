@@ -155,6 +155,10 @@ pub fn run(
     crate::hooks::view_pool_free(&hash, image.base());
     crate::hooks::stream_band_choice(&hash, image.base());
     crate::hooks::settings(&hash, image.base());
+    // SAFETY: the exact original image is mapped and title threads are stopped;
+    // the compatibility check additionally verifies its complete instruction span.
+    unsafe { crate::resolution_pool::install(&hash, image.base(), larp_hle::settings::output_size_override()) }
+        .map_err(anyhow::Error::msg)?;
     crate::hooks::rain_height_range(&hash, image.base());
     crate::copyback::install(&hash, image.base()).map_err(anyhow::Error::msg)?;
     #[cfg(feature = "diagnostics")]

@@ -33,7 +33,10 @@ Roleplay progression is prepared in a fresh server-world namespace.
 
 The host regression suite passed 125 tests with two optional tests ignored on
 2026-12-07. The new persistent preference path also passed a two-run filesystem
-test. In-game verification of that new preference path remains pending.
+test. Private in-game testing then verified retained 2560x1440/DLSS/Quality
+settings after restart and server-confirmed Roleplay entry. The owner confirmed
+the tested game worked. The guarded custom-resolution fix retains the native
+render-pool overuse trap while allowing unused fixed pool capacity at lower sizes.
 
 ## Update the base
 
