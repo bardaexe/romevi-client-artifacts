@@ -38,6 +38,17 @@ settings after restart and server-confirmed Roleplay entry. The owner confirmed
 the tested game worked. The guarded custom-resolution fix retains the native
 render-pool overuse trap while allowing unused fixed pool capacity at lower sizes.
 
+## Releases
+
+Each push to `main` builds the game client and publishes it on the ROME VI portal's
+Downloads page (`.github/workflows/release.yml`) under the next version: `major.minor` from
+`Cargo.toml`, the patch after the last `v*` tag. The package is
+`bin/larp-multiplayer.exe` (with `romevi-required`), `bin/launch.ps1`, the Agility SDK runtime
+in `bin/D3D12/`, and the in-game framework built from romevi-server's `main`
+(`framework/romevi-client.dll`, `framework/romevi-lua.dll`); `VERSION.txt` names both commits.
+Patch notes are written from the commits by Claude Haiku 5.5. Secrets: `PORTAL_RELEASE_TOKEN`,
+`ROMEVI_SERVER_DEPLOY_KEY` (read-only deploy key of romevi-server), `ANTHROPIC_API_KEY`.
+
 ## Update the base
 
 Read [UPDATING-BASE.md](docs/UPDATING-BASE.md) before replacing the host.

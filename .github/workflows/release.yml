@@ -1,0 +1,152 @@
+name: Client release
+
+# Each push to main builds the game client and publishes it on the portal's Downloads page
+# (product "client") under the next client version: major.minor from Cargo.toml, the patch after
+# the last v* tag. The package is the runtime from this repository and the in-game framework
+# (romevi_client.dll and its Lua runtime) built from romevi-server's main branch, read with the
+# deploy key in the secret ROMEVI_SERVER_DEPLOY_KEY. Patch notes are written from the commits by
+# Claude. Pull requests only build and test. Windows only: the game is.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One release at a time on main, so two runs never take the same version.
+  group: client-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # Microsoft's Agility SDK runtime the exe asks for (apps/larp/src/agility.rs), redistributable.
+  AGILITY_VERSION: 1.620.2
+
+jobs:
+  version:
+    name: Pick the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+      publish: ${{ steps.pick.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: pick
+        run: |
+          current=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml)
+          version=$(bash scripts/next-version.sh "$current" v)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "previous=$(bash scripts/last-tag.sh v)" >> "$GITHUB_OUTPUT"
+          echo "publish=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}" >> "$GITHUB_OUTPUT"
+          echo "Client $version"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      # Claude Haiku 5.5 writes the notes from the commits (secret ANTHROPIC_API_KEY); without
+      # the secret they are the commit list.
+      - name: Write the patch notes
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          pip install --quiet anthropic
+          python scripts/release-notes.py "ROME VI game client" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
+          cat notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-notes
+          path: notes.md
+
+  windows:
+    name: Windows client
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check out the framework (romevi-server)
+        uses: actions/checkout@v7
+        with:
+          repository: bardaexe/romevi-server
+          ref: main
+          path: romevi-server
+          ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
+      # rust-toolchain.toml pins each repository's toolchain; rustup installs it on first use.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            romevi-server
+      - name: Test the runtime host
+        run: cargo test --release --locked -p larp-hle --lib
+      - name: Test the framework
+        working-directory: romevi-server
+        run: cargo test --locked -p romevi-client -p romevi-script-plugin
+      - name: Set the version
+        run: sed -i '/^\[workspace.package\]/,/^\[/{s/^version = ".*"/version = "${{ needs.version.outputs.version }}"/}' Cargo.toml
+      # dxc (for the replacement shaders) comes from the runner's Windows Kits.
+      - name: Build the runtime
+        run: cargo build --release -p larp --features romevi-required
+      - name: Build the framework
+        working-directory: romevi-server
+        run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
+      - name: Fetch the Agility SDK runtime
+        shell: pwsh
+        run: |
+          $pkg = Join-Path $env:RUNNER_TEMP 'agility.zip'
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/$env:AGILITY_VERSION" -OutFile $pkg
+          Expand-Archive $pkg (Join-Path $env:RUNNER_TEMP 'agility')
+      - name: Package
+        run: |
+          out=package
+          mkdir -p "$out/bin/D3D12" "$out/framework"
+          cp target/release/larp.exe "$out/bin/larp-multiplayer.exe"
+          cp packaging/bin/launch.ps1 "$out/bin/"
+          cp "$RUNNER_TEMP/agility/build/native/bin/x64/D3D12Core.dll" "$RUNNER_TEMP/agility/build/native/bin/x64/d3d12SDKLayers.dll" "$out/bin/D3D12/"
+          if [ -d target/shader-replace ]; then cp -r target/shader-replace "$out/bin/shader-replace"; fi
+          cp romevi-server/target/release/romevi_client.dll "$out/framework/romevi-client.dll"
+          cp romevi-server/target/release/romevi_script_plugin.dll "$out/framework/romevi-lua.dll"
+          cp LICENSE "$out/"
+          {
+            echo "ROME VI game client ${{ needs.version.outputs.version }}"
+            echo "runtime: $GITHUB_SHA"
+            echo "framework: $(git -C romevi-server rev-parse HEAD)"
+            echo "agility: $AGILITY_VERSION"
+          } > "$out/VERSION.txt"
+          (cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd "$out" && 7z a -tzip ../romevi-client-windows.zip . > /dev/null)
+          ls -la romevi-client-windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: romevi-client-windows
+          path: romevi-client-windows.zip
+          if-no-files-found: error
+      - uses: actions/download-artifact@v8
+        if: needs.version.outputs.publish == 'true'
+        with:
+          name: client-notes
+      - name: Publish on the portal
+        if: needs.version.outputs.publish == 'true'
+        env:
+          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
+        run: python scripts/publish-to-portal.py client release windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md
+
+  tag:
+    name: Tag the version
+    needs: [version, windows]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          git tag "v${{ needs.version.outputs.version }}" "$GITHUB_SHA"
+          git push origin "v${{ needs.version.outputs.version }}"
