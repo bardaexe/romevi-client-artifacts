@@ -46,8 +46,9 @@ Downloads page (`.github/workflows/release.yml`) under the next version: `major.
 `bin/larp-multiplayer.exe` (with `romevi-required`), `bin/launch.ps1`, the Agility SDK runtime
 in `bin/D3D12/`, and the in-game framework built from romevi-server's `main`
 (`framework/romevi-client.dll`, `framework/romevi-lua.dll`); `VERSION.txt` names both commits.
-Patch notes are written from the commits by Claude Haiku 5.5. Secrets: `PORTAL_RELEASE_TOKEN`,
-`ROMEVI_SERVER_DEPLOY_KEY` (read-only deploy key of romevi-server), `ANTHROPIC_API_KEY`.
+Patch notes are written from every commit by Claude Haiku 5.5, signed in by Workload Identity
+Federation (no stored key; the IDs are in the workflow). Secrets: `PORTAL_RELEASE_TOKEN`,
+`ROMEVI_SERVER_DEPLOY_KEY` (read-only deploy key of romevi-server).
 
 ## Update the base
 
