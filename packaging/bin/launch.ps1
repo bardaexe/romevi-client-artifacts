@@ -44,8 +44,9 @@ $env:LARP_FRAME_RATE = $opt['frame_rate']
 $env:LARP_DLSS_PATH = Join-Path $bin 'dlss'
 $env:LARP_FSR_PATH = Join-Path $bin 'fsr'
 
-# Mouse and keyboard: the bindings copied from the Darner runner, and its input
-# settings under their LARP names. Other Darner settings do not apply here.
+# Mouse and keyboard: the bindings copied from the earlier runner, and its input
+# settings (romevi-settings.txt, ROMEVI_ names) under their LARP names. Its other
+# settings do not apply here.
 $env:LARP_MNK_BINDINGS = Join-Path $here 'bindings.ini'
 $inputNames = @(
     'CONTROLS', 'MNK', 'NATIVE_MOUSE', 'MOUSE_ONLY_TRIGGERS', 'MOUSE_SENS', 'MOUSE_INVERT_Y',
@@ -53,10 +54,10 @@ $inputNames = @(
     'MENU_MOUSE', 'BINDINGS_ONLY', 'VEHICLE_AUTO_CENTER', 'KEY_STICK_MENU',
     'MOUSE_CAPTURE', 'MOUSE_STICK', 'MOUSE_FLOOR', 'MOUSE_WARP'
 )
-$inputSettings = Join-Path $here 'darner-settings.txt'
+$inputSettings = Join-Path $here 'romevi-settings.txt'
 if (Test-Path $inputSettings) {
     foreach ($line in Get-Content $inputSettings) {
-        if ($line -match '^\s*DARNER_([A-Z0-9_]+)\s*=\s*(.*)$' -and $inputNames -contains $matches[1]) {
+        if ($line -match '^\s*ROMEVI_([A-Z0-9_]+)\s*=\s*(.*)$' -and $inputNames -contains $matches[1]) {
             Set-Item -Path "Env:LARP_$($matches[1])" -Value $matches[2].Trim()
         }
     }

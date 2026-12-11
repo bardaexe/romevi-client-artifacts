@@ -692,7 +692,7 @@
     },
     {
       "path": "crates/larp-hle/src/modules/gameinput.rs",
-      "sha256": "2e6fc2862863a95d7297f41ca9abe1ddddf3aa278cca902a43585a251dead468"
+      "sha256": "97c60e0ba9cda691ab7fe0ce82069f5bbe95242226f5ebec38a73c5d117c7bbb"
     },
     {
       "path": "crates/larp-hle/src/modules/gameinput/generic.rs",

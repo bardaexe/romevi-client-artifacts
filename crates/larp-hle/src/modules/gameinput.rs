@@ -4047,7 +4047,7 @@ mod host {
             let map_active = crate::mousehook::is_map_active();
             let in_menu = crate::mousehook::is_menu_or_paused();
             static CAPTURE_DIAGNOSTICS: LazyLock<bool> = LazyLock::new(|| {
-                std::env::var("DARNER_INPUT_CAPTURE_DIAGNOSTICS").as_deref() == Ok("1")
+                std::env::var("ROMEVI_INPUT_CAPTURE_DIAGNOSTICS").as_deref() == Ok("1")
             });
             if *CAPTURE_DIAGNOSTICS {
                 static PREVIOUS_INPUTS: AtomicU32 = AtomicU32::new(u32::MAX);
