@@ -1,4 +1,4 @@
-# Carrying Leonida integrations into a new base
+# Carrying ROME VI integrations into a new base
 
 The host exposes a small external-framework boundary; multiplayer and Lua do not
 need to be compiled into its ordinary game implementation. The current port
@@ -6,13 +6,13 @@ still requires these integration points when the upstream base changes:
 
 | Area | Source | Preserve and verify |
 | --- | --- | --- |
-| Authenticated launch | `apps/larp/src/run.rs`, with the external framework's launcher-session verifier | Build with `leonida-required`; retain the startup requirement and matching framework verification of the live launcher session. |
-| External attachment | `crates/larp-hle/src/leonida_host.rs` and `leonida_host/abi.rs` | Pass the mapped image identity and bounded host functions before starting title threads; keep ABI/layout guards and retained DLL lifetime. |
-| UI and input | `leonida_host/ui/`, GPU menu bridge and game input routes | Render framework frames, route keyboard/pointer/wheel, and release capture after dismissal, failure and focus changes. |
-| World storage | `leonida_host/storage.rs` and `storage/` | Establish a fresh Roleplay namespace before saves/title threads start; retain the shared derived graphics cache. |
+| Authenticated launch | `apps/larp/src/run.rs`, with the external framework's launcher-session verifier | Build with `romevi-required`; retain the startup requirement and matching framework verification of the live launcher session. |
+| External attachment | `crates/larp-hle/src/romevi_host.rs` and `romevi_host/abi.rs` | Pass the mapped image identity and bounded host functions before starting title threads; keep ABI/layout guards and retained DLL lifetime. |
+| UI and input | `romevi_host/ui/`, GPU menu bridge and game input routes | Render framework frames, route keyboard/pointer/wheel, and release capture after dismissal, failure and focus changes. |
+| World storage | `romevi_host/storage.rs` and `storage/` | Establish a fresh Roleplay namespace before saves/title threads start; retain the shared derived graphics cache. |
 | Local preferences | `modules/xgamesave/preferences/`, `modules/xgamesave.rs`, `runtime.rs` | Route only launcher-allowlisted native containers and F10 settings to persistent local storage; keep mission progress out. |
 
-The launcher supplies `LEONIDA_PREFERENCES_DIR`, an initial local preference
+The launcher supplies `ROMEVI_PREFERENCES_DIR`, an initial local preference
 source and an explicit title/container allowlist. These are local launch policy,
 not settings accepted from a multiplayer resource. The provider continues using
 its normal versioned commits; selected preferences are written directly to the

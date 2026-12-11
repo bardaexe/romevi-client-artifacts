@@ -24,11 +24,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "ff6f9fc7497b20a0e42c3fd41ed08973869f60ff7af706b65526731fd6340307"
+      "sha256": "f52d9d4eebea356d7c4b55ea60cf0fda1b95d322367fe93f70ed1f6d0b5612fe"
     },
     {
       "path": "apps/larp/Cargo.toml",
-      "sha256": "b63e3a451c2741ff944937aa0cbb73ab48a1dbbfe46736f94f20d9df1244267d"
+      "sha256": "5a1673ffb3c69246ef2006c788c398e7ef46e9a901b27672883af199e81baace"
     },
     {
       "path": "apps/larp/build.rs",
@@ -76,7 +76,7 @@
     },
     {
       "path": "apps/larp/src/run.rs",
-      "sha256": "02c0a627d6211c525c82189503dfe7101aa2bb16d0bf5cf0535116f36292535a"
+      "sha256": "f24ec69c1557cb7a5cbc41cb2f20322af25e4a30bbc3b9b2f6c1468e90a7b4d4"
     },
     {
       "path": "apps/larp/src/shader.rs",
@@ -651,36 +651,8 @@
       "sha256": "bc5e0e90bb5566516e57661409a451f987bfcb9c5c4668b1560d44d434b78d03"
     },
     {
-      "path": "crates/larp-hle/src/leonida_host.rs",
-      "sha256": "929a5cd6b0118d00671e4ffd9a316d7d25bed82a50b6ccd9cb5737883e5588a1"
-    },
-    {
-      "path": "crates/larp-hle/src/leonida_host/abi.rs",
-      "sha256": "f3a09b0ebc0115ed939db34752ee756a12d2b4526521ee07182c0d1b850fd43f"
-    },
-    {
-      "path": "crates/larp-hle/src/leonida_host/storage.rs",
-      "sha256": "a9da4e85fe1c8f5abc22d83f6d44e03454b7fdf061a5bf35f593b976a795ea16"
-    },
-    {
-      "path": "crates/larp-hle/src/leonida_host/storage/preferences.rs",
-      "sha256": "4b72e2ebcc4a6c31a8785d1d0402d3acfecb6720963d14c67d91fdee03222021"
-    },
-    {
-      "path": "crates/larp-hle/src/leonida_host/ui.rs",
-      "sha256": "1810c0e3fba64998acba8ac5d894642ce4f276bd9731925a87f05165f5f29ec3"
-    },
-    {
-      "path": "crates/larp-hle/src/leonida_host/ui/bitmap.rs",
-      "sha256": "6f6e13529206f3898f19b9ecb4a909b460e4ecfc4a89a43f2365ec6bfd193c2b"
-    },
-    {
-      "path": "crates/larp-hle/src/leonida_host/ui/keyboard.rs",
-      "sha256": "d90e9e9c287416effd280f6b4f7f86b5fde9dd17377ded2550091c2121a9fe2b"
-    },
-    {
       "path": "crates/larp-hle/src/lib.rs",
-      "sha256": "1e209ab827f84c9aa3ccaa9095e0e73c09637a8433a74b650c1a8d70af66dee1"
+      "sha256": "33f065af8680fe2aa97847c475ee8208967bfc71c5aadb75359a93ae17c7fda8"
     },
     {
       "path": "crates/larp-hle/src/modules/apu.rs",
@@ -720,7 +692,7 @@
     },
     {
       "path": "crates/larp-hle/src/modules/gameinput.rs",
-      "sha256": "0bdb75db3fe98b1e4f029774bb16d9b09e19a829c8abf01d9f7669b2cba8e516"
+      "sha256": "2e6fc2862863a95d7297f41ca9abe1ddddf3aa278cca902a43585a251dead468"
     },
     {
       "path": "crates/larp-hle/src/modules/gameinput/generic.rs",
@@ -768,7 +740,7 @@
     },
     {
       "path": "crates/larp-hle/src/modules/lifecycle.rs",
-      "sha256": "dcfcc83798316fd6433771ff5f3da2b6145b6b1a897908540cc8ae765bb54f81"
+      "sha256": "d01cfdc790816269068dafa79ae84f8b68cf023df6276b7210666182b4f5a485"
     },
     {
       "path": "crates/larp-hle/src/modules/media.rs",
@@ -776,7 +748,7 @@
     },
     {
       "path": "crates/larp-hle/src/modules/mnk.rs",
-      "sha256": "3c54a41261f2aa19981c6b53c7878b257ab279aea2a50d1caf3d5b0551987cef"
+      "sha256": "1c18cb97e50d9040f9451a0b53993d2192d90c38ec0b77186fe44ab84698b535"
     },
     {
       "path": "crates/larp-hle/src/modules/mod.rs",
@@ -828,7 +800,7 @@
     },
     {
       "path": "crates/larp-hle/src/modules/xgamesave/preferences/policy.rs",
-      "sha256": "8b396559cee3efb14e01e6c434537d7ebf70a8c67b2f58e97463973c8e5b39f6"
+      "sha256": "a277c7ad0dcd1b42cc16c6dc4a9299d3487111c227d2ab09da7688f9d3d6c239"
     },
     {
       "path": "crates/larp-hle/src/modules/xgameui.rs",
@@ -860,7 +832,7 @@
     },
     {
       "path": "crates/larp-hle/src/mousehook.rs",
-      "sha256": "db608f70dde983a0272b145c6625abe5c3d3a86c630d5bb0b6add8d7ed450520"
+      "sha256": "8b72ad0adb8743bf75806ce27f8f2639edefa5f13f47b0802ea7fe38a8275c9b"
     },
     {
       "path": "crates/larp-hle/src/rainrange.rs",
@@ -869,6 +841,34 @@
     {
       "path": "crates/larp-hle/src/registry.rs",
       "sha256": "6fcc27afa184b8bebc414bf31e41e92eff366de548bbcb6a5b297d8e046a36db"
+    },
+    {
+      "path": "crates/larp-hle/src/romevi_host.rs",
+      "sha256": "80bbe7056f5da45f84bbe214e2a755d3b5cee11e51325b4e754793e3839c6794"
+    },
+    {
+      "path": "crates/larp-hle/src/romevi_host/abi.rs",
+      "sha256": "f3a09b0ebc0115ed939db34752ee756a12d2b4526521ee07182c0d1b850fd43f"
+    },
+    {
+      "path": "crates/larp-hle/src/romevi_host/storage.rs",
+      "sha256": "baa0d05e6e9e87a8ef9ff1ae266b5fdbd149278a331d1060bbb98042ab7ff896"
+    },
+    {
+      "path": "crates/larp-hle/src/romevi_host/storage/preferences.rs",
+      "sha256": "4b72e2ebcc4a6c31a8785d1d0402d3acfecb6720963d14c67d91fdee03222021"
+    },
+    {
+      "path": "crates/larp-hle/src/romevi_host/ui.rs",
+      "sha256": "1810c0e3fba64998acba8ac5d894642ce4f276bd9731925a87f05165f5f29ec3"
+    },
+    {
+      "path": "crates/larp-hle/src/romevi_host/ui/bitmap.rs",
+      "sha256": "388fa5d42220cb9e95621b7db726a2efa7cc9667e7cd53af375611d2ee7d356e"
+    },
+    {
+      "path": "crates/larp-hle/src/romevi_host/ui/keyboard.rs",
+      "sha256": "d90e9e9c287416effd280f6b4f7f86b5fde9dd17377ded2550091c2121a9fe2b"
     },
     {
       "path": "crates/larp-hle/src/runtime.rs",

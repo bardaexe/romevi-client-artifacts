@@ -337,7 +337,7 @@ extern "system" fn window_proc(
         && super::gameinput::mnk::enabled()
         && unsafe { wm::GetForegroundWindow() } == hwnd
     {
-        let menu = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing();
+        let menu = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing();
         unsafe {
             wm::SetCursor(if menu { wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_ARROW) } else { std::ptr::null_mut() })
         };
@@ -365,7 +365,7 @@ extern "system" fn window_proc(
     ) {
         larp_gpu::frame::note_input_activity();
     }
-    let menu_open = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing();
+    let menu_open = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing();
     match message {
         wm::WM_SETCURSOR => {
             if super::gameinput::native_mouse_enabled()
@@ -466,8 +466,8 @@ extern "system" fn window_proc(
         }
         wm::WM_MOUSEWHEEL => {
             let delta = ((wparam >> 16) as u16) as i16;
-            if crate::leonida_host::pointer_capturing() {
-                crate::leonida_host::wheel(delta);
+            if crate::romevi_host::pointer_capturing() {
+                crate::romevi_host::wheel(delta);
                 return 0;
             } else if menu_open {
                 larp_gpu::push_settings_menu_wheel(delta);

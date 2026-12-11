@@ -14,29 +14,29 @@ static INSTALL:Mutex<()>=Mutex::new(());
 /// # Safety
 /// The mapped image has been bound, and no title thread has started.
 pub unsafe fn install(base:usize,size:u32,hash:&str)->Result<(),String> {
-    if std::env::var("LEONIDA_ENABLED").as_deref()!=Ok("1") {return Ok(());}
-    let path=std::env::var_os("LEONIDA_CLIENT_DLL").ok_or("LEONIDA_CLIENT_DLL is required")?;
-    if !Path::new(&path).is_absolute() {return Err("Leonida client DLL path must be absolute".into());}
+    if std::env::var("ROMEVI_ENABLED").as_deref()!=Ok("1") {return Ok(());}
+    let path=std::env::var_os("ROMEVI_CLIENT_DLL").ok_or("ROMEVI_CLIENT_DLL is required")?;
+    if !Path::new(&path).is_absolute() {return Err("ROME VI client DLL path must be absolute".into());}
     let path=Path::new(&path).canonicalize().map_err(|error|error.to_string())?;
     let mut image_blake3=[0;32];
     if hash.len()!=64 {return Err("invalid original executable hash".into());}
     for (index,slot) in image_blake3.iter_mut().enumerate() {
         *slot=u8::from_str_radix(&hash[index*2..index*2+2],16).map_err(|error|error.to_string())?;
     }
-    REGION.set((base,usize::try_from(size).map_err(|error|error.to_string())?)).map_err(|_|"Leonida host already attached")?;
+    REGION.set((base,usize::try_from(size).map_err(|error|error.to_string())?)).map_err(|_|"ROME VI host already attached")?;
     let path=path.as_os_str().to_string_lossy().encode_utf16().chain([0]).collect::<Vec<_>>();
     // SAFETY: explicit owner-selected native module. Keep it loaded for process
     // lifetime, including on failure: registered hooks may point into the module.
     let module=unsafe {LoadLibraryW(path.as_ptr())};
     if module.is_null() {return Err(std::io::Error::last_os_error().to_string());}
     // SAFETY: NUL-terminated export; versioned ABI below defines its signature.
-    let symbol=unsafe {GetProcAddress(module,c"leonida_attach_host_v1".as_ptr().cast())}.ok_or("Leonida client entry export missing")?;
+    let symbol=unsafe {GetProcAddress(module,c"romevi_attach_host_v1".as_ptr().cast())}.ok_or("ROME VI client entry export missing")?;
     type Attach=unsafe extern "C" fn(*const HostV1)->i32;
     // SAFETY: trusted DLL must implement the named HostV1 ABI entry point.
     let attach=unsafe {std::mem::transmute::<unsafe extern "system" fn()->isize,Attach>(symbol)};
     let host=HostV1 {version:abi::HOST_VERSION,size:u32::try_from(std::mem::size_of::<HostV1>()).map_err(|error|error.to_string())?,image_base:u64::try_from(base).map_err(|error|error.to_string())?,image_size:u64::from(size),image_blake3,read,hook,redirect,replace,native_ui};
     // SAFETY: optional independent storage ABI; title threads remain stopped.
-    let storage_symbol=unsafe {GetProcAddress(module,c"leonida_storage_context_v1".as_ptr().cast())};
+    let storage_symbol=unsafe {GetProcAddress(module,c"romevi_storage_context_v1".as_ptr().cast())};
     if let Some(symbol)=storage_symbol {
         type Storage=unsafe extern "C" fn(u32,*const u8,usize)->i32;
         // SAFETY: the named export consumes a borrowed UTF-8 scope synchronously.
@@ -49,20 +49,20 @@ pub unsafe fn install(base:usize,size:u32,hash:&str)->Result<(),String> {
     // SAFETY: initialized host table is borrowed synchronously; module copies it.
     let result=unsafe {attach(&host)};
     REGISTERING.store(false,Ordering::Release);
-    if result!=0 {return Err(format!("Leonida client attachment failed ({result}); see framework log"));}
+    if result!=0 {return Err(format!("ROME VI client attachment failed ({result}); see framework log"));}
     // SAFETY: same retained module and versioned UI export; no library unload.
-    if let Some(symbol)=unsafe {GetProcAddress(module,c"leonida_ui_v1".as_ptr().cast())} {
+    if let Some(symbol)=unsafe {GetProcAddress(module,c"romevi_ui_v1".as_ptr().cast())} {
         // SAFETY: this named export has the input/span ABI declared by ui.rs.
         let input=unsafe {std::mem::transmute::<unsafe extern "system" fn()->isize,unsafe extern "C" fn(*const u32,usize,u32,u32,*mut u8,usize)->isize>(symbol)};
         ui::install(input)?;
     }
     // SAFETY: optional independent UI ABI, retained for process lifetime.
-    if let Some(symbol)=unsafe {GetProcAddress(module,c"leonida_ui_bitmap_v1".as_ptr().cast())} {
+    if let Some(symbol)=unsafe {GetProcAddress(module,c"romevi_ui_bitmap_v1".as_ptr().cast())} {
         // SAFETY: the named export implements the documented bitmap span ABI.
         let callback=unsafe {std::mem::transmute::<unsafe extern "system" fn()->isize,ui::BitmapCallback>(symbol)};
         ui::install_bitmap(callback)?;
     }
-    tracing::info!("external Leonida framework attached");Ok(())
+    tracing::info!("external ROME VI framework attached");Ok(())
 }
 fn inside(address:u64,length:usize)->Option<usize> {
     let (base,size)=*REGION.get()?;

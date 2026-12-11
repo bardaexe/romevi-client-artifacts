@@ -32,7 +32,7 @@ macro_rules! assert_layout {
 mod host;
 pub mod modules;
 pub mod mousehook;
-pub mod leonida_host;
+pub mod romevi_host;
 mod registry;
 pub mod rainrange;
 pub mod runtime;

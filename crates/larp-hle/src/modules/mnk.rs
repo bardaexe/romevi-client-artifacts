@@ -157,7 +157,7 @@ fn wheel() -> std::sync::MutexGuard<'static, Wheel> {
 /// are on, the game window has the focus and F1 is closed.
 pub(crate) fn wheel_scroll(hwnd: HWND, delta: i32) {
     if enabled()
-        && !(larp_gpu::SETTINGS_MENU_OPEN.load(Relaxed) || crate::leonida_host::pointer_capturing())
+        && !(larp_gpu::SETTINGS_MENU_OPEN.load(Relaxed) || crate::romevi_host::pointer_capturing())
         && unsafe { wm::GetForegroundWindow() } == hwnd
     {
         wheel().scroll(delta);
@@ -528,12 +528,12 @@ pub(super) fn sample(seat: VehicleSeat, keys: &[super::KeyState]) -> Option<PadS
     let b = native_bindings(seat)?;
     let mut m = mouse();
     // F1 open or window being dragged/resized: leave the cursor free.
-    if (larp_gpu::SETTINGS_MENU_OPEN.load(Relaxed) || crate::leonida_host::capturing()) || crate::modules::lifecycle::mouse_dragging() {
+    if (larp_gpu::SETTINGS_MENU_OPEN.load(Relaxed) || crate::romevi_host::capturing()) || crate::modules::lifecycle::mouse_dragging() {
         *m = Mouse::default();
         *wheel() = Wheel::default();
         return Some(PadState::default());
     }
-    if crate::leonida_host::pointer_capturing() {
+    if crate::romevi_host::pointer_capturing() {
         // Loading owns its mouse controls, while startup confirmation keys
         // still belong to the title. Do not recenter or read mouse buttons.
         *m = Mouse::default();

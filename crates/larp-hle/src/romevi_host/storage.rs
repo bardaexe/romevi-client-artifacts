@@ -9,21 +9,21 @@ pub(super) fn world()->Option<&'static str>{WORLD.get().map(String::as_str)}
 fn scope(mode:Option<&str>,world:Option<&str>)->Result<Option<String>,String>{
     match mode {
         None|Some("story")=>Ok(None),
-        Some("free-roam")=>world.filter(|value|value.len()==32&&value.bytes().all(|c|c.is_ascii_hexdigit())).map(|value|Some(value.to_ascii_lowercase())).ok_or_else(||"Roleplay startup requires LEONIDA_RP_WORLD (32 hexadecimal characters)".into()),
-        Some(_)=>Err("LEONIDA_GAME_MODE must be story or free-roam".into()),
+        Some("free-roam")=>world.filter(|value|value.len()==32&&value.bytes().all(|c|c.is_ascii_hexdigit())).map(|value|Some(value.to_ascii_lowercase())).ok_or_else(||"Roleplay startup requires ROMEVI_RP_WORLD (32 hexadecimal characters)".into()),
+        Some(_)=>Err("ROMEVI_GAME_MODE must be story or free-roam".into()),
     }
 }
 
 pub fn prepare(config:&mut Config)->Result<(),String>{
     crate::modules::xgamesave::preferences::policy::configure()?;
-    let mode=std::env::var("LEONIDA_GAME_MODE").ok();let identity=std::env::var("LEONIDA_RP_WORLD").ok();
+    let mode=std::env::var("ROMEVI_GAME_MODE").ok();let identity=std::env::var("ROMEVI_RP_WORLD").ok();
     let Some(world)=scope(mode.as_deref(),identity.as_deref())? else{return Ok(());};
-    if std::env::var("LEONIDA_ENABLED").as_deref()!=Ok("1"){return Err("Roleplay startup requires the external framework".into());}
+    if std::env::var("ROMEVI_ENABLED").as_deref()!=Ok("1"){return Err("Roleplay startup requires the external framework".into());}
     let clock=SystemTime::now().duration_since(UNIX_EPOCH).map_err(|error|error.to_string())?.as_nanos();
     let original=config.data_dir.clone();
     prepare_paths(config,&world,&format!("{}-{clock}",std::process::id()))?;
-    if std::env::var_os("LEONIDA_PREFERENCES_DIR").is_none() {
-      if let Some(policy)=std::env::var_os("LEONIDA_PREFERENCE_CONTAINERS"){
+    if std::env::var_os("ROMEVI_PREFERENCES_DIR").is_none() {
+      if let Some(policy)=std::env::var_os("ROMEVI_PREFERENCE_CONTAINERS"){
         let policy=policy.to_str().ok_or("preference policy is not UTF-8")?;
         preferences::seed(&original,&config.data_dir,policy)?;
       }

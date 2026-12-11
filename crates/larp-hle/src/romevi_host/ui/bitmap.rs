@@ -14,7 +14,7 @@ static BUFFER:Mutex<Vec<u8>>=Mutex::new(Vec::new());
 static WHEEL:AtomicI32=AtomicI32::new(0);
 static VISIBLE:AtomicBool=AtomicBool::new(false);
 static STATUS_VISIBLE:AtomicBool=AtomicBool::new(false);
-fn diagnostics()->bool{static ON:OnceLock<bool>=OnceLock::new();*ON.get_or_init(||std::env::var("LEONIDA_UI_DIAGNOSTICS").as_deref()==Ok("1"))}
+fn diagnostics()->bool{static ON:OnceLock<bool>=OnceLock::new();*ON.get_or_init(||std::env::var("ROMEVI_UI_DIAGNOSTICS").as_deref()==Ok("1"))}
 fn trace(input:&Input,result:isize,frame:&Frame){
     if !diagnostics(){return;}
     static LAST:Mutex<Option<(isize,u32,u32,u32,u32,u32,u32)>>=Mutex::new(None);

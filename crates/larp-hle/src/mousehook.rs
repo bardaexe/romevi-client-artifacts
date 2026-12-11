@@ -656,7 +656,7 @@ unsafe extern "C" fn map_unbind_or_dtor_entered(regs: *mut Regs) {
 }
 
 unsafe extern "C" fn map_center_cursor_before(regs: *mut Regs) {
-    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing())
+    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing())
         || !gameinput::menu_mouse_enabled()
         || !gameinput::map_mouse_cursor_active()
     {
@@ -933,7 +933,7 @@ unsafe fn is_map_active_at(
 /// Returns `true` when the title's interactive World Map (`MapInputHandler` + active
 /// `MapCam`) is open and actively updating (and F1 is closed).
 pub fn is_map_active() -> bool {
-    if larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing() {
+    if larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing() {
         return false;
     }
     let base = BASE.load(Ordering::Acquire);
@@ -1299,7 +1299,7 @@ unsafe fn walk_focus_mgr(
 }
 
 unsafe extern "C" fn ui_screens_before(regs: *mut Regs) {
-    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing())
+    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing())
         || !gameinput::menu_mouse_enabled()
         || is_map_active()
         || gameinput::is_map_dragging()
@@ -1426,7 +1426,7 @@ unsafe extern "C" fn ui_screens_before(regs: *mut Regs) {
 /// Returns `true` when the title has `hud_quick_select` (Weapon / Equipment / Radio
 /// radial wheel) visible (and the F1 settings menu, map, pause menu, or shop menu is closed).
 pub fn is_radial_wheel_active() -> bool {
-    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing()) || is_map_active() {
+    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing()) || is_map_active() {
         return false;
     }
     let base = BASE.load(Ordering::Acquire);
@@ -1466,7 +1466,7 @@ pub fn is_radial_wheel_active() -> bool {
 /// Never returns `true` during boot, shader precompilation, or initial loading
 /// before a local player exists. Works even when `LARP_NATIVE_MOUSE=0`.
 pub fn is_pause_menu_open() -> bool {
-    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing()) || is_map_active() {
+    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing()) || is_map_active() {
         return true;
     }
     let base = READ_BASE.load(Ordering::Acquire);
@@ -1505,7 +1505,7 @@ pub fn is_pause_menu_open() -> bool {
 /// a pause menu, map, frontend UI, modal UI, or startup screen before a
 /// local player exists.
 pub fn is_menu_or_paused() -> bool {
-    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::pointer_capturing()) || is_map_active() {
+    if (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing()) || is_map_active() {
         return true;
     }
     let base = BASE.load(Ordering::Acquire);

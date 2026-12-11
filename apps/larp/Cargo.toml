@@ -23,7 +23,7 @@ larp-tracy.workspace = true
 tracing.workspace = true
 
 [features]
-leonida-required = []
+romevi-required = []
 # Debug-level logs and the debugging switches (frame capture, stack dumps,
 # the host debug layer, scripted keys). Off in a plain release build.
 diagnostics = [

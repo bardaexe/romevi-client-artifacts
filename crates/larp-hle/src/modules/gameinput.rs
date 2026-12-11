@@ -485,10 +485,10 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
 /// held on the host's pads and keyboard. While the menu takes the input
 /// the title gets pads at rest and no keys.
 fn menu_input(pads: [Option<PadState>; PADS], keys: Vec<KeyState>) -> ([Option<PadState>; PADS], Vec<KeyState>) {
-    if crate::leonida_host::active() {
+    if crate::romevi_host::active() {
     let encoded=keys.iter().take(256).map(|key|u32::from(key.virtual_key)|(key.code_point.min(0x10ffff)<<8)).collect::<Vec<_>>();
     let buttons=pads.iter().flatten().fold(0,|all,pad|all|pad.buttons);
-    if crate::leonida_host::input(&encoded,buttons,larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed)) {
+    if crate::romevi_host::input(&encoded,buttons,larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed)) {
         return (pads.map(|pad|pad.map(|_|PadState::default())),Vec::new());
     }
     }
@@ -1188,7 +1188,7 @@ impl Hub {
         let routing = InputRouting {
             one_pad: self.one_pad,
             pads_only: pads_only(),
-            menu_open: (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::capturing()),
+            menu_open: (larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::capturing()),
             scripted,
         };
         let events = self
@@ -3451,7 +3451,7 @@ pub fn refresh_cursor_clip(hwnd: windows_sys::Win32::Foundation::HWND) {
 
 #[cfg(windows)]
 fn current_ui_mode() -> UiMode {
-    let f1_open = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::leonida_host::capturing();
+    let f1_open = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::capturing();
     resolve_ui_mode(
         f1_open,
         menu_mouse_enabled(),
@@ -4021,7 +4021,7 @@ mod host {
 
     impl Source for Host {
         fn mouse(&mut self) -> Option<MouseState> {
-            let menu_open = larp_gpu::SETTINGS_MENU_OPEN.load(std::sync::atomic::Ordering::Relaxed) || crate::leonida_host::capturing();
+            let menu_open = larp_gpu::SETTINGS_MENU_OPEN.load(std::sync::atomic::Ordering::Relaxed) || crate::romevi_host::capturing();
             let delta = crate::modules::lifecycle::captured_mouse_delta(menu_open)?;
             let buttons = if menu_open {
                 0
@@ -4035,7 +4035,7 @@ mod host {
         fn overlay(&mut self, pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> PadOverlay {
             use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_XBUTTON1, VK_XBUTTON2};
 
-            let f1_open = larp_gpu::SETTINGS_MENU_OPEN.load(std::sync::atomic::Ordering::Relaxed) || crate::leonida_host::capturing();
+            let f1_open = larp_gpu::SETTINGS_MENU_OPEN.load(std::sync::atomic::Ordering::Relaxed) || crate::romevi_host::capturing();
             let prev_f1_open = super::WAS_MENU_OPEN.swap(f1_open, Ordering::Relaxed);
             if f1_open || prev_f1_open {
                 crate::mousehook::sync_vehicle_auto_center_from_env();
@@ -4054,8 +4054,8 @@ mod host {
                 let enabled = super::native_mouse_enabled();
                 let user_wants = super::USER_WANT_CAPTURE.load(Ordering::Relaxed);
                 let has_focus = focused.is_some();
-                let framework_keys = crate::leonida_host::capturing();
-                let framework_pointer = crate::leonida_host::pointer_capturing();
+                let framework_keys = crate::romevi_host::capturing();
+                let framework_pointer = crate::romevi_host::pointer_capturing();
                 let settings = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed);
                 let inputs = u32::from(enabled) | (u32::from(user_wants) << 1)
                     | (u32::from(has_focus) << 2) | (u32::from(in_menu) << 3)

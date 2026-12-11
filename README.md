@@ -1,6 +1,6 @@
-# Leonida CNF Roleplay port
+# ROME VI (Rage Online Modding Engine VI): CNF Roleplay port
 
-Private Windows compatibility-host source for State of Leonida. This snapshot
+Private Windows compatibility-host source for ROME VI. This snapshot
 contains the current CND host port, including the external-framework attachment,
 launcher requirement, native keyboard/mouse handling and isolated Roleplay storage.
 It contains no title executable, game assets, player saves, caches or credentials.
@@ -19,13 +19,13 @@ the Windows SDK/DXC and C++ build tools. Close the game before compiling.
 
 ```powershell
 cargo test --release --locked -p larp-hle --lib
-cargo build --release --locked -p larp --features diagnostics,leonida-required
+cargo build --release --locked -p larp --features diagnostics,romevi-required
 ```
 
 The executable is `target/release/larp.exe`. Runtime packaging names this
 launcher-required executable `bin/larp-multiplayer.exe`; the working CLI name
 does not determine its security or compatibility features. Launch through the
-matching Leonida launcher, which supplies the authenticated session and framework.
+matching ROME VI launcher, which supplies the authenticated session and framework.
 `packaging/bin/launch.ps1` records the runtime launch policy, not a complete
 standalone game installation. Existing personal bindings and cache stay in the
 runtime folder. F10/native preferences use a separate persistent local folder;
@@ -42,7 +42,7 @@ render-pool overuse trap while allowing unused fixed pool capacity at lower size
 
 Read [UPDATING-BASE.md](docs/UPDATING-BASE.md) before replacing the host.
 An arbitrary unmodified upstream `larp.exe` does not provide the required
-Leonida hooks. Keep those integrations when merging a new base, then test the
+ROME VI hooks. Keep those integrations when merging a new base, then test the
 matching host/framework pair before publishing a signed runtime update.
 
 The exported source hashes are in [SOURCE-SNAPSHOT.json](docs/SOURCE-SNAPSHOT.json).

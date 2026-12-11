@@ -81,11 +81,11 @@ $program=Join-Path $bin 'larp-mnk.exe'
 if ($Multiplayer) {
     $program=Join-Path $bin 'larp-multiplayer.exe'
     if (-not (Test-Path -LiteralPath $program)) { throw 'The CND multiplayer executable has not been built yet.' }
-    if (-not $env:LEONIDA_CLIENT_DLL) { $env:LEONIDA_CLIENT_DLL=Join-Path $here 'framework\leonida-client.dll' }
-    if (-not (Test-Path -LiteralPath $env:LEONIDA_CLIENT_DLL)) { throw 'The external Leonida client DLL is missing.' }
-    $env:LEONIDA_ENABLED='1'
-    if (-not $env:LEONIDA_HOME) { $env:LEONIDA_HOME=Join-Path $here 'framework\home' }
-    $roleplay=$env:LEONIDA_GAME_MODE -eq 'free-roam'
+    if (-not $env:ROMEVI_CLIENT_DLL) { $env:ROMEVI_CLIENT_DLL=Join-Path $here 'framework\romevi-client.dll' }
+    if (-not (Test-Path -LiteralPath $env:ROMEVI_CLIENT_DLL)) { throw 'The external ROME VI client DLL is missing.' }
+    $env:ROMEVI_ENABLED='1'
+    if (-not $env:ROMEVI_HOME) { $env:ROMEVI_HOME=Join-Path $here 'framework\home' }
+    $roleplay=$env:ROMEVI_GAME_MODE -eq 'free-roam'
     $testData=Join-Path $here $(if ($roleplay) {'data-roleplay'} else {'data-multiplayer'})
     if (-not (Test-Path -LiteralPath $testData)) {
         $originalData=Join-Path $here 'data'
@@ -94,9 +94,9 @@ if ($Multiplayer) {
     }
     $env:LARP_DATA_DIR=$testData
     # Local preferences persist across fresh Roleplay runs; Story slots do not.
-    $env:LEONIDA_PREFERENCES_DIR=Join-Path $here 'preferences'
-    $env:LEONIDA_PREFERENCE_SOURCE=Join-Path $here 'data-multiplayer'
-    $env:LEONIDA_PREFERENCE_CONTAINERS='7952987A:SettingsProfileSettings'
+    $env:ROMEVI_PREFERENCES_DIR=Join-Path $here 'preferences'
+    $env:ROMEVI_PREFERENCE_SOURCE=Join-Path $here 'data-multiplayer'
+    $env:ROMEVI_PREFERENCE_CONTAINERS='7952987A:SettingsProfileSettings'
 }
 $p = Start-Process -FilePath $program -ArgumentList $args_ -NoNewWindow -PassThru `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err"

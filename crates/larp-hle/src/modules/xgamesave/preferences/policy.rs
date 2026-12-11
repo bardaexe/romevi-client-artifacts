@@ -78,11 +78,11 @@ impl Policy {
 
 /// Called once before any title thread, for both Story and Roleplay launches.
 pub(crate) fn configure() -> Result<(), String> {
-    let Some(root) = std::env::var_os("LEONIDA_PREFERENCES_DIR") else { return Ok(()); };
-    let text = std::env::var("LEONIDA_PREFERENCE_CONTAINERS")
+    let Some(root) = std::env::var_os("ROMEVI_PREFERENCES_DIR") else { return Ok(()); };
+    let text = std::env::var("ROMEVI_PREFERENCE_CONTAINERS")
         .map_err(|_| "persistent preferences require an explicit container policy")?;
     let policy = Policy::new(PathBuf::from(root), &text)?;
-    let source = std::env::var_os("LEONIDA_PREFERENCE_SOURCE").map(PathBuf::from);
+    let source = std::env::var_os("ROMEVI_PREFERENCE_SOURCE").map(PathBuf::from);
     policy.bootstrap(source.as_deref())?;
     POLICY.set(policy).map_err(|_| "preference policy already initialized".into())
 }
