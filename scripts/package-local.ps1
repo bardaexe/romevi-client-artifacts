@@ -1,0 +1,117 @@
+<#
+.SYNOPSIS
+Builds the game client and the framework on this PC and puts them together as a package, the way
+the Client release workflow does, for the ROME VI launcher's custom build (Developer mode › Add
+your own build). The launcher plays the package where it is: build again, press Play again.
+
+.DESCRIPTION
+The package (default: package\ in this repository) holds what a channel build's ZIP holds:
+bin\larp-multiplayer.exe (this repository's runtime, built with romevi-required), bin\launch.ps1,
+bin\shader-replace, the runtimes from get-runtimes.ps1 (downloaded the first time only), and
+framework\romevi-client.dll and framework\romevi-lua.dll from a romevi-server checkout.
+Nothing else in the package is touched: its game settings (preferences\), cache, saves, logs and
+options.ini stay between runs. Close the game first: a running one holds its files.
+
+.PARAMETER Out
+The package folder. Default: package\ in this repository (ignored by git).
+
+.PARAMETER Server
+The romevi-server checkout the framework is built from. Default: ..\romevi-server beside this
+repository, else romevi-server\ inside it (where CI checks it out).
+
+.PARAMETER SkipGame
+Keep the package's game client as it is; build only the framework.
+
+.PARAMETER SkipFramework
+Keep the package's framework as it is; build only the game client.
+
+.PARAMETER Runtimes
+Download the runtimes again, though the package has them.
+
+.EXAMPLE
+.\scripts\package-local.ps1
+.\scripts\package-local.ps1 -SkipGame        # a framework change only
+#>
+param(
+    [string]$Out = (Join-Path $PSScriptRoot '..\package'),
+    [string]$Server,
+    [switch]$SkipGame,
+    [switch]$SkipFramework,
+    [switch]$Runtimes
+)
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+# The same runtimes as the release (RUNTIMES in .github/workflows/release.yml).
+$components = 'D3D12', 'DLSS', 'Streamline', 'FSR', 'XeSS', 'SDL3'
+
+if (-not $Server) {
+    $Server = @((Join-Path $repo '..\romevi-server'), (Join-Path $repo 'romevi-server')) |
+        Where-Object { Test-Path (Join-Path $_ 'Cargo.toml') } | Select-Object -First 1
+}
+if (-not $SkipFramework -and -not ($Server -and (Test-Path (Join-Path $Server 'Cargo.toml')))) {
+    throw 'No romevi-server checkout found: pass -Server <folder>, or -SkipFramework.'
+}
+
+# Where cargo puts a workspace's release build: CARGO_TARGET_DIR when it is set.
+function Get-Release([string]$workspace) {
+    $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $workspace 'target' }
+    Join-Path $target 'release'
+}
+
+function Invoke-Cargo([string]$where, [string[]]$arguments) {
+    Push-Location $where
+    try {
+        & cargo @arguments
+        if ($LASTEXITCODE -ne 0) { throw "cargo $($arguments -join ' ') failed in $where" }
+    } finally { Pop-Location }
+}
+
+if (-not $SkipGame) {
+    Write-Host 'Building the game client (larp, romevi-required)...'
+    Invoke-Cargo $repo @('build', '--release', '-p', 'larp', '--features', 'romevi-required')
+}
+if (-not $SkipFramework) {
+    Write-Host "Building the framework in $Server..."
+    Invoke-Cargo $Server @('build', '--release', '--locked', '-p', 'romevi-client', '-p', 'romevi-script-plugin')
+}
+
+$bin = Join-Path $Out 'bin'
+$framework = Join-Path $Out 'framework'
+New-Item -ItemType Directory -Force $bin, $framework | Out-Null
+$Out = (Resolve-Path $Out).Path
+
+if (-not $SkipGame) {
+    # apps/larp's program is vodka.exe; the launcher starts larp-multiplayer.exe.
+    Copy-Item (Join-Path (Get-Release $repo) 'vodka.exe') (Join-Path $bin 'larp-multiplayer.exe') -Force
+    Copy-Item (Join-Path $repo 'packaging\bin\launch.ps1') $bin -Force
+    # build.rs compiles the replacement shaders below the checkout, not CARGO_TARGET_DIR.
+    $shaders = Join-Path $repo 'target\shader-replace'
+    if (-not (Test-Path $shaders)) { throw 'No replacement shaders were built (target\shader-replace).' }
+    $placed = Join-Path $bin 'shader-replace'
+    if (Test-Path $placed) { Remove-Item -Recurse -Force $placed }
+    Copy-Item -Recurse $shaders $placed
+    # Retired replacements (RETIRED in crates/larp-gpu/src/shader_replace.rs) are not shipped.
+    $source = Get-Content -Raw (Join-Path $repo 'crates\larp-gpu\src\shader_replace.rs')
+    $retired = [regex]::Match($source, '(?s)const RETIRED.*?\];').Value
+    foreach ($name in [regex]::Matches($retired, '"([0-9a-f]{16}\.[a-z]+)"') | ForEach-Object { $_.Groups[1].Value }) {
+        Get-ChildItem -Path $placed -Filter "$name.*" -ErrorAction SilentlyContinue | Remove-Item -Force
+    }
+}
+if (-not $SkipFramework) {
+    $release = Get-Release $Server
+    Copy-Item (Join-Path $release 'romevi_client.dll') (Join-Path $framework 'romevi-client.dll') -Force
+    Copy-Item (Join-Path $release 'romevi_script_plugin.dll') (Join-Path $framework 'romevi-lua.dll') -Force
+}
+
+# The runtimes the program loads, downloaded once (checked against pinned hashes and signers).
+if ($Runtimes -or -not (Test-Path (Join-Path $bin 'dlss'))) {
+    Write-Host 'Fetching the runtimes...'
+    & (Join-Path $PSScriptRoot 'get-runtimes.ps1') -Destination $bin -Components $components
+}
+
+foreach ($file in 'bin\larp-multiplayer.exe', 'bin\launch.ps1', 'framework\romevi-client.dll') {
+    if (-not (Test-Path (Join-Path $Out $file))) { throw "The package has no $file yet: run once without -Skip switches." }
+}
+Write-Host ''
+Write-Host "Package ready: $Out"
+Write-Host 'In the ROME VI launcher (Developer mode): Builds › Add your own build › choose this folder, then Play.'

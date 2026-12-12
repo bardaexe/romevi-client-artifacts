@@ -68,6 +68,17 @@ VODKA's launcher and updater are not built or shipped, and nothing in the
 package contacts VODKA's update servers. The ROME VI launcher installs and
 updates the client.
 
+### Testing a change without a release
+
+`scripts/package-local.ps1` builds the same package on this PC, in
+`package/` (ignored by git), from this checkout and a romevi-server checkout
+beside it (`-Server <folder>` for another). The runtimes are downloaded the
+first time only; `-SkipGame` or `-SkipFramework` rebuilds one half. In the
+ROME VI launcher, with Developer mode on, **Builds › Add your own build**
+and choose that folder: the launcher plays it where it is, so build again and
+press Play again. Nothing is uploaded, and the launcher never changes the
+folder's program files.
+
 ## License
 
 GPL-3.0-or-later, as VODKA and larp: see [LICENSE](LICENSE) and the credits

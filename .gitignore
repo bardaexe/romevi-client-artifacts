@@ -37,6 +37,9 @@ node_modules/
 /storage/
 /.qa/
 
+# A package built on this PC (scripts/package-local.ps1).
+/package/
+
 # ROME VI launch state (packaging/bin/launch.ps1).
 /preferences/
 /framework/
