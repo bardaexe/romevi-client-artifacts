@@ -1064,6 +1064,8 @@ impl Presenting {
         let whole = [pictures.made_for.0, pictures.made_for.1] == size;
         // The layer's panel over the picture, if one shows: its buffer.
         let mut panel = None;
+        // A framework's pages: what their draw reads, kept likewise.
+        let mut pages_kept = None;
         let ran = self.run(host, |list| {
             let mut state = D3D12_RESOURCE_STATE_PRESENT;
             let to = |state: &mut D3D12_RESOURCE_STATES, next: D3D12_RESOURCE_STATES| {
@@ -1081,13 +1083,18 @@ impl Presenting {
                     to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
                     list.CopyResource(&back, source);
                 }
-                if !whole || !pictures.over.is_empty() {
+                let pages = crate::nui::shown();
+                if !whole || !pictures.over.is_empty() || pages {
                     to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
                     if !whole {
                         crate::planes::record(host, list, &back, size, format, source, DXGI_FORMAT(pictures.made_for.2), false);
                     }
                     for (plane, viewed) in &pictures.over {
                         crate::planes::record(host, list, &back, size, format, plane, *viewed, true);
+                    }
+                    // A framework's pages over the picture (`crate::nui`).
+                    if pages {
+                        pages_kept = crate::nui::record(host, list, &back, size, format);
                     }
                 }
                 if crate::overlay::shown() {
@@ -1100,6 +1107,9 @@ impl Presenting {
         if let Some(panel) = panel {
             // Until that list has run (or at once, if it did not).
             self.retire(Box::new(panel));
+        }
+        if let Some(kept) = pages_kept {
+            self.retire(Box::new(kept));
         }
         if ran {
             self.present();

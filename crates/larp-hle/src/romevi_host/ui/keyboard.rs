@@ -2,7 +2,7 @@
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyState,GetKeyboardLayout,MapVirtualKeyExW,ToUnicodeEx,MAPVK_VK_TO_VSC_EX};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow,GetWindowThreadProcessId};
 
-pub(super) fn encode(keys:&[u32])->Vec<u32>{
+pub(in crate::romevi_host) fn encode(keys:&[u32])->Vec<u32>{
     let mut state=[0u8;256];
     for key in keys{state[(key&255) as usize]|=0x80;}
     for (generic,left,right) in [(0x10,0xa0,0xa1),(0x11,0xa2,0xa3),(0x12,0xa4,0xa5)]{state[generic]|=state[left]|state[right];}

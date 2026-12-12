@@ -14529,10 +14529,16 @@ impl Host {
                     copy.hold(Box::new(inputs));
                 }
             }
-            if drawn {
+            // A framework's pages over the picture, if it shows any (`crate::nui`).
+            let pages = crate::nui::shown();
+            let mut pages_kept = None;
+            if drawn || pages {
                 to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
                 for plane in &over {
                     crate::planes::record(self, list, &back, size, format, &plane.0.texture, plane.1, true);
+                }
+                if pages {
+                    pages_kept = crate::nui::record(self, list, &back, size, format);
                 }
             }
             let capture = crate::capture::wanted(frame)
@@ -14583,6 +14589,10 @@ impl Host {
             if let Some(panel) = overlay {
                 // Until the list that copies from it has run.
                 retire(panel);
+            }
+            if let Some(kept) = pages_kept {
+                // As above.
+                retire(kept);
             }
             if let Some((buffer, footprint)) = capture {
                 crate::capture::save_read_back(frame, &buffer, &footprint);

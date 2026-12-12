@@ -93,6 +93,7 @@ pub mod list;
 mod loopreport;
 pub mod object;
 pub mod overlay;
+pub mod nui;
 pub mod pipeline;
 mod primitive;
 pub mod query;

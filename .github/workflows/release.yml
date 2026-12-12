@@ -159,6 +159,15 @@ jobs:
       - name: Build the framework
         working-directory: romevi-server
         run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
+      # The pages (NUI) of a server's resources run in a program of their own beside the game:
+      # romevi-nui.exe, the Servo engine (a long build the first time; cached after). A
+      # framework commit from before it existed has none, and the game runs without pages.
+      - name: Build the NUI host
+        working-directory: romevi-server
+        run: |
+          if [ -d crates/romevi-nui ]; then
+            cargo build --release --locked -p romevi-nui --features engine
+          fi
       - name: Fetch the runtimes
         shell: pwsh
         run: |
@@ -180,6 +189,9 @@ jobs:
           for r in $retired; do rm -f "$out/bin/shader-replace/$r".*; done
           cp romevi-server/target/release/romevi_client.dll "$out/framework/romevi-client.dll"
           cp romevi-server/target/release/romevi_script_plugin.dll "$out/framework/romevi-lua.dll"
+          if [ -f romevi-server/target/release/romevi-nui.exe ]; then
+            cp romevi-server/target/release/romevi-nui.exe "$out/framework/romevi-nui.exe"
+          fi
           cp LICENSE README.md CHANGELOG.md "$out/"
           cp crates/larp-gpu/d3d12ma/LICENSE.txt "$out/licenses/D3D12MA-LICENSE.txt"
           cp crates/larp-gpu/d3d12ma/NOTICES.txt "$out/licenses/D3D12MA-NOTICES.txt"

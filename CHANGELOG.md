@@ -11,6 +11,11 @@ CNF larp base. The VODKA entries below are upstream's.
   VODKA's overlay (a bottom-right status place added); its keyboard, mouse
   and wheel are routed through VODKA's mouse and keyboard layer, which pauses
   the game's input while the framework has it, as it does for F10.
+- **Pages (NUI):** the framework's web pages (the `ui_page` of a server's
+  resources, rendered by `framework/romevi-nui.exe`) are drawn over the game
+  with alpha, after the title's own planes and under the layer's panels
+  (`romevi_nui_v1`); while a page has the focus it has the keyboard, and
+  with a cursor the mouse and wheel.
 - **Online saves and preferences:** each free-roam run gets fresh saves per
   server world; the game's settings and F10's persist apart from them.
   Story mode is gone: free-roam is the only mode.

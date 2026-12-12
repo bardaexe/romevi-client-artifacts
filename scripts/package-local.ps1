@@ -8,7 +8,8 @@ your own build). The launcher plays the package where it is: build again, press 
 The package (default: package\ in this repository) holds what a channel build's ZIP holds:
 bin\larp-multiplayer.exe (this repository's runtime, built with romevi-required), bin\launch.ps1,
 bin\shader-replace, the runtimes from get-runtimes.ps1 (downloaded the first time only), and
-framework\romevi-client.dll and framework\romevi-lua.dll from a romevi-server checkout.
+framework\romevi-client.dll, framework\romevi-lua.dll and framework\romevi-nui.exe (the browser
+engine that draws the pages of a server's resources, NUI) from a romevi-server checkout.
 Nothing else in the package is touched: its game settings (preferences\), cache, saves, logs and
 options.ini stay between runs. Close the game first: a running one holds its files.
 
@@ -25,6 +26,10 @@ Keep the package's game client as it is; build only the framework.
 .PARAMETER SkipFramework
 Keep the package's framework as it is; build only the game client.
 
+.PARAMETER SkipNui
+Do not build romevi-nui.exe (the first build takes about half an hour; later ones are quick).
+The package keeps the one it has; without one the game runs, and resources' pages are not shown.
+
 .PARAMETER Runtimes
 Download the runtimes again, though the package has them.
 
@@ -37,6 +42,7 @@ param(
     [string]$Server,
     [switch]$SkipGame,
     [switch]$SkipFramework,
+    [switch]$SkipNui,
     [switch]$Runtimes
 )
 $ErrorActionPreference = 'Stop'
@@ -86,6 +92,12 @@ if (-not $SkipGame) {
 if (-not $SkipFramework) {
     Write-Host "Building the framework in $Server..."
     Invoke-Cargo $Server @('build', '--release', '--locked', '-p', 'romevi-client', '-p', 'romevi-script-plugin')
+    # The pages (NUI): a program of its own beside the game, with the Servo engine inside.
+    $nui = (-not $SkipNui) -and (Test-Path (Join-Path $Server 'crates\romevi-nui'))
+    if ($nui) {
+        Write-Host 'Building the NUI host (romevi-nui, Servo; the first build takes about half an hour)...'
+        Invoke-Cargo $Server @('build', '--release', '--locked', '-p', 'romevi-nui', '--features', 'engine')
+    }
 }
 
 $bin = Join-Path $Out 'bin'
@@ -114,6 +126,7 @@ if (-not $SkipFramework) {
     $release = Get-Release $Server
     Copy-Item (Join-Path $release 'romevi_client.dll') (Join-Path $framework 'romevi-client.dll') -Force
     Copy-Item (Join-Path $release 'romevi_script_plugin.dll') (Join-Path $framework 'romevi-lua.dll') -Force
+    if ($nui) { Copy-Item (Join-Path $release 'romevi-nui.exe') $framework -Force }
 }
 
 # The runtimes the program loads, downloaded once (checked against pinned hashes and signers).
@@ -126,5 +139,8 @@ foreach ($file in 'bin\larp-multiplayer.exe', 'bin\launch.ps1', 'framework\romev
     if (-not (Test-Path (Join-Path $Out $file))) { throw "The package has no $file yet: run once without -Skip switches." }
 }
 Write-Host ''
+if (-not (Test-Path (Join-Path $framework 'romevi-nui.exe'))) {
+    Write-Host 'Note: the package has no framework\romevi-nui.exe; the pages (NUI) of resources will not be shown.'
+}
 Write-Host "Package ready: $Out"
 Write-Host 'In the ROME VI launcher (Developer mode): Builds › Add your own build › choose this folder, then Play.'
