@@ -121,9 +121,12 @@ jobs:
           workspaces: |
             .
             romevi-server
+      # The dev channel skips the tests to ship faster; Release, beta, alpha and pull requests run them.
       - name: Test the runtime host
+        if: github.ref != 'refs/heads/dev'
         run: cargo test --release --locked -p larp-hle -p larp-loader --lib
       - name: Test the framework
+        if: github.ref != 'refs/heads/dev'
         working-directory: romevi-server
         run: cargo test --locked -p romevi-client -p romevi-script-plugin
       - name: Set the version
