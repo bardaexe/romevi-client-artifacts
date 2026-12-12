@@ -23,8 +23,9 @@ mod allocators;
 mod askwhy;
 mod texheap;
 mod barriers;
-pub mod binding_profiles;
 mod byteviews;
+mod cullfirst;
+pub mod nvprofile;
 mod pix;
 mod made;
 mod heaps;
@@ -32,6 +33,7 @@ mod sparse;
 pub mod cardmem;
 mod hostmem;
 mod poolheap;
+mod ownedslab;
 pub mod heapfeed;
 /// What ends the host's render passes, counted.
 #[cfg(feature = "diagnostics")]
@@ -51,8 +53,12 @@ pub mod tableslots;
 pub mod bvh;
 pub mod dlss;
 pub mod dlssfg;
+pub mod rr;
+pub(crate) mod mip_bias;
 pub mod ffx;
 pub mod fsr;
+pub mod xess;
+pub mod xefg;
 mod fsrfg;
 pub mod capture;
 pub mod console;
@@ -63,12 +69,18 @@ mod constcheck;
 pub mod passrec;
 #[cfg(feature = "diagnostics")]
 mod copystat;
+/// The diagnostics build's counting allocator, for the binary to wrap its
+/// own in.
+#[cfg(feature = "diagnostics")]
+pub use copystat::Counting;
 pub mod descriptor;
 pub mod device;
 mod draw;
+mod drivercache;
 pub mod dxgi;
 pub mod fence;
 pub mod frame;
+pub mod hdr;
 mod finals;
 pub mod cardzones;
 mod fillclose;
@@ -87,10 +99,12 @@ pub mod query;
 pub mod queue;
 mod queues;
 pub mod reflex;
+pub mod streamline;
 pub mod regions;
 pub mod resource;
 pub mod root;
 pub mod rootsize;
+mod renderopt;
 mod rt;
 mod sampler;
 pub mod shader_cache;
@@ -123,126 +137,10 @@ pub mod wcdemand;
 #[cfg(feature = "diagnostics")]
 mod writers;
 
-pub use host::{alt_enter, on_every_report, on_failure, on_frame_thread, on_report};
-
-/// Controller access to the settings menu, kept under the same names as the
-/// input implementation this comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SettingsPadMode {
-    Off,
-    MenuOnly,
-    StickShortcut,
-}
-
-pub fn settings_pad_mode() -> SettingsPadMode {
-    static MODE: std::sync::OnceLock<SettingsPadMode> = std::sync::OnceLock::new();
-    *MODE.get_or_init(|| match std::env::var("LARP_MENU_PAD").as_deref() {
-        Ok("menu") => SettingsPadMode::MenuOnly,
-        Ok("1") => SettingsPadMode::StickShortcut,
-        _ => SettingsPadMode::Off,
-    })
-}
-
-/// True while the settings menu is shown: native input releases the mouse
-/// and the title gets no keyboard.
-pub static SETTINGS_MENU_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// Counts writes of the mouse and keyboard bindings file.
-pub static MNK_BINDINGS_CHANGED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-pub static SETTINGS_MENU_WHEEL: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
-
-pub fn push_settings_menu_wheel(delta: i16) {
-    if SETTINGS_MENU_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
-        SETTINGS_MENU_WHEEL.fetch_add(i32::from(delta), std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
-pub fn take_settings_menu_wheel_notches() -> i32 {
-    const WHEEL_DELTA: i32 = 120;
-    let mut cur = SETTINGS_MENU_WHEEL.load(std::sync::atomic::Ordering::Relaxed);
-    loop {
-        let notches = cur / WHEEL_DELTA;
-        if notches == 0 {
-            return 0;
-        }
-        let rem = cur % WHEEL_DELTA;
-        match SETTINGS_MENU_WHEEL.compare_exchange_weak(
-            cur,
-            rem,
-            std::sync::atomic::Ordering::Relaxed,
-            std::sync::atomic::Ordering::Relaxed,
-        ) {
-            Ok(_) => return notches,
-            Err(actual) => cur = actual,
-        }
-    }
-}
-
-static KEY_STICK_MENU_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-const KEY_STICK_MENU_DEFAULT: f32 = 0.5;
-
-fn parse_key_stick_menu(v: Option<&str>) -> f32 {
-    v.and_then(|s| s.trim().parse::<f32>().ok()).filter(|f| f.is_finite()).map_or(KEY_STICK_MENU_DEFAULT, |f| f.clamp(0.1, 1.0))
-}
-
-pub fn key_stick_menu() -> f32 {
-    use std::sync::atomic::Ordering::Relaxed;
-    let bits = KEY_STICK_MENU_BITS.load(Relaxed);
-    if bits != 0 {
-        return f32::from_bits(bits);
-    }
-    let f = parse_key_stick_menu(std::env::var("LARP_KEY_STICK_MENU").ok().as_deref());
-    KEY_STICK_MENU_BITS.store(f.to_bits(), Relaxed);
-    f
-}
-
-pub fn set_key_stick_menu(value: &str) {
-    let f = parse_key_stick_menu(Some(value));
-    KEY_STICK_MENU_BITS.store(f.to_bits(), std::sync::atomic::Ordering::Relaxed);
-}
-
-/// The settings menu is an overlay in the title's window, not a tool window.
-pub fn is_larp_tool_window(_window: *mut core::ffi::c_void) -> bool {
-    false
-}
-
-pub fn settings_pad_capture() -> (bool, bool) {
-    (false, false)
-}
-
-pub fn settings_pad_key(_key: Option<u16>) {}
-
-pub fn world_since() -> Option<std::time::Instant> {
-    None
-}
-
-/// The optional remote-pad test hook is not part of this build. Its API is
-/// kept so the copied input implementation keeps its original polling path.
-pub mod remote {
-    pub const PADS: usize = 4;
-
-    #[derive(Clone, Copy, Debug, Default, PartialEq)]
-    pub struct Reading {
-        pub buttons: u32,
-        pub left_trigger: f32,
-        pub right_trigger: f32,
-        pub left_x: f32,
-        pub left_y: f32,
-        pub right_x: f32,
-        pub right_y: f32,
-    }
-
-    #[derive(Clone, Copy, Debug, PartialEq)]
-    pub enum Slot {
-        Real,
-        Scripted(Reading),
-        Empty,
-    }
-
-    pub fn poll_pads() -> Option<[Slot; PADS]> {
-        None
-    }
-}
-
+pub use host::{
+    alt_enter, ask_display_mode, display_mode_status, on_every_report, on_failure, on_frame_thread,
+    on_report, on_window_input, window_input,
+};
 pub use hostmem::title_wc_heap;
 pub use titleviews::title_memory_view;
 /// For the runtime's changes of mapping (`larp-hle` xmem): `f`, a call
@@ -310,3 +208,10 @@ pub use watch::{
     title_memory_remapping,
     title_memory_view_again, title_memory_view_call, title_memory_view_cut, title_memory_view_short,
 };
+
+fn enabled_by_default(name: &str) -> bool {
+    !std::env::var(name).is_ok_and(|value| {
+        let value = value.trim();
+        value == "0" || value.eq_ignore_ascii_case("off")
+    })
+}

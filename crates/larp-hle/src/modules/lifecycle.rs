@@ -12,10 +12,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
-use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, ScreenToClient};
+use windows_sys::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetCapture, ReleaseCapture, SetCapture};
 use windows_sys::Win32::UI::WindowsAndMessaging::{self as wm, HMENU};
 use windows_sys::core::{PCSTR, PCWSTR, w};
 
@@ -60,99 +58,6 @@ pub extern "system" fn UnregisterAppStateChangeNotification(registration: usize)
 
 /// The window procedure a title window had before ours.
 const TITLE_PROC: PCWSTR = w!("larp.wndproc");
-
-#[derive(Default)]
-struct MouseCapture {
-    window: usize,
-    center: (i32, i32),
-    reference: Option<(i32, i32)>,
-    hidden: i32,
-}
-static MOUSE_CAPTURE: std::sync::LazyLock<Mutex<MouseCapture>> =
-    std::sync::LazyLock::new(|| Mutex::new(MouseCapture::default()));
-
-fn mouse_capture_enabled() -> bool {
-    use super::gameinput::{Controls, controls};
-
-    match controls() {
-        Controls::Auto | Controls::Keyboard => std::env::var_os("LARP_MOUSE_CAPTURE").is_some_and(|v| v == "1"),
-        Controls::Gamepad | Controls::DualSense => false,
-    }
-}
-
-static MOUSE_DRAGGING: AtomicBool = AtomicBool::new(false);
-
-pub(crate) fn mouse_dragging() -> bool {
-    MOUSE_DRAGGING.load(Ordering::Relaxed)
-}
-
-fn capture_mouse(hwnd: HWND, active: bool) {
-    if super::gameinput::native_mouse_enabled() || !mouse_capture_enabled() { return; }
-    let mut state = MOUSE_CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
-    // SAFETY: runs on the window thread; local geometry, balanced cursor count.
-    unsafe {
-        if active && !wm::GetParent(hwnd).is_null() { return; }
-        let active = active
-            && !MOUSE_DRAGGING.load(Ordering::Relaxed)
-            && wm::GetForegroundWindow() == hwnd
-            && wm::IsIconic(hwnd) == 0;
-        if !active {
-            if state.window == hwnd as usize {
-                wm::ClipCursor(std::ptr::null());
-                for _ in 0..state.hidden { wm::ShowCursor(1); }
-                *state = MouseCapture::default();
-            }
-            return;
-        }
-        if state.window != 0 && state.window != hwnd as usize { return; }
-        let (mut area, mut origin) = (RECT::default(), POINT::default());
-        if wm::GetClientRect(hwnd, &mut area) == 0 || ClientToScreen(hwnd, &mut origin) == 0
-            || area.right <= 0 || area.bottom <= 0 { return; }
-        let center = (origin.x + area.right / 2, origin.y + area.bottom / 2);
-        area.left += origin.x; area.right += origin.x;
-        area.top += origin.y; area.bottom += origin.y;
-        if wm::ClipCursor(&area) == 0 { return; }
-        if state.window == 0 {
-            state.hidden = 1 + (wm::ShowCursor(0) + 1).max(0);
-            for _ in 1..state.hidden { wm::ShowCursor(0); }
-        }
-        if state.center != center { state.reference = None; }
-        state.window = hwnd as usize;
-        state.center = center;
-    }
-}
-
-pub(super) fn captured_mouse_delta(menu_open: bool) -> Option<(i64, i64)> {
-    if super::gameinput::native_mouse_enabled() || !mouse_capture_enabled() { return None; }
-    let mut state = MOUSE_CAPTURE.lock().unwrap_or_else(|e| e.into_inner());
-    // SAFETY: sampling and warping serialize with capture/focus messages.
-    unsafe {
-        if state.window == 0
-            || MOUSE_DRAGGING.load(Ordering::Relaxed)
-            || wm::GetForegroundWindow() as usize != state.window
-        {
-            return None;
-        }
-        if menu_open {
-            state.reference = None;
-            return Some((0, 0));
-        }
-        let mut point = POINT::default();
-        if wm::GetCursorPos(&mut point) == 0 { state.reference = None; return None; }
-        let point = (point.x, point.y);
-        let warp = std::env::var_os("LARP_MOUSE_WARP").is_some_and(|v| v == "1");
-        let warped = (warp && wm::SetCursorPos(state.center.0, state.center.1) != 0)
-            .then_some(state.center);
-        Some(mouse_motion(&mut state.reference, point, warped))
-    }
-}
-
-fn mouse_motion(reference: &mut Option<(i32, i32)>, point: (i32, i32), warped: Option<(i32, i32)>) -> (i64, i64) {
-    let delta = reference.map_or((0, 0), |(x, y)|
-        (i64::from(point.0) - i64::from(x), i64::from(point.1) - i64::from(y)));
-    *reference = Some(warped.unwrap_or(point));
-    delta
-}
 
 pub extern "system" fn CreateWindowExW(
     ex_style: u32,
@@ -254,60 +159,7 @@ fn hook(hwnd: HWND) {
         let title = wm::GetWindowLongPtrW(hwnd, wm::GWLP_WNDPROC);
         wm::SetPropW(hwnd, TITLE_PROC, title as *mut c_void);
         wm::SetWindowLongPtrW(hwnd, wm::GWLP_WNDPROC, window_proc as *const () as isize);
-        if wm::GetParent(hwnd).is_null() {
-            capture_mouse(hwnd, true);
-        }
     }
-    super::gameinput::register_raw_mouse(hwnd);
-}
-
-fn client_xy(lparam: LPARAM) -> (i32, i32) {
-    let bits = lparam as usize;
-    let x = ((bits & 0xffff) as u16) as i16;
-    let y = (((bits >> 16) & 0xffff) as u16) as i16;
-    (i32::from(x), i32::from(y))
-}
-
-fn client_size(hwnd: HWND) -> Option<(i32, i32)> {
-    if hwnd.is_null() {
-        return None;
-    }
-    let mut rect = RECT::default();
-    if unsafe { wm::GetClientRect(hwnd, &mut rect) } == 0 {
-        return None;
-    }
-    let w = rect.right - rect.left;
-    let h = rect.bottom - rect.top;
-    (w > 0 && h > 0).then_some((w, h))
-}
-
-fn wheel_client_xy(hwnd: HWND) -> Option<(i32, i32)> {
-    if hwnd.is_null() {
-        return None;
-    }
-    let mut pt = POINT::default();
-    unsafe {
-        if wm::GetCursorPos(&mut pt) == 0 || ScreenToClient(hwnd, &mut pt) == 0 {
-            return None;
-        }
-    }
-    Some((pt.x, pt.y))
-}
-
-fn release_drag_capture(hwnd: HWND) {
-    if hwnd.is_null() {
-        return;
-    }
-    unsafe {
-        if GetCapture() == hwnd {
-            let _ = ReleaseCapture();
-        }
-    }
-}
-
-/// Whether `message` is a key, character, raw-input or mouse message.
-fn keys_or_mouse(message: u32) -> bool {
-    message == 0x00FF || (0x0100..=0x0109).contains(&message) || (0x0200..=0x020E).contains(&message)
 }
 
 extern "system" fn window_proc(
@@ -331,207 +183,15 @@ extern "system" fn window_proc(
     if message == wm::WM_SYSCOMMAND && wparam & 0xFFF0 == wm::SC_KEYMENU as usize {
         return 0;
     }
-    if message == wm::WM_SETCURSOR
-        && (lparam as u16) == wm::HTCLIENT as u16
-        && !super::gameinput::native_mouse_enabled()
-        && super::gameinput::mnk::enabled()
-        && unsafe { wm::GetForegroundWindow() } == hwnd
-    {
-        let menu = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing();
-        unsafe {
-            wm::SetCursor(if menu { wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_ARROW) } else { std::ptr::null_mut() })
-        };
-        return 1;
-    }
-    if message == wm::WM_MOUSEWHEEL {
-        super::gameinput::mnk::wheel_scroll(hwnd, ((wparam >> 16) as u16 as i16).into());
-    }
-    if message == wm::WM_CLOSE && unsafe { wm::GetParent(hwnd) }.is_null() {
-        super::gameinput::on_window_unfocused(hwnd);
-        end_title("window closed (WM_CLOSE)", Box::new(|| {}));
-        return 0;
-    }
-    // The mouse buttons as the loop sees them, for the poll: a press the
-    // 8 ms poll races with is not lost, and a release is the real up.
-    let _ = super::gameinput::mnk::note_button(message, wparam);
-    if matches!(
-        message,
-        wm::WM_KEYDOWN
-            | wm::WM_LBUTTONDOWN
-            | wm::WM_RBUTTONDOWN
-            | wm::WM_MBUTTONDOWN
-            | wm::WM_XBUTTONDOWN
-            | wm::WM_MOUSEWHEEL
-    ) {
-        larp_gpu::frame::note_input_activity();
-    }
-    let menu_open = larp_gpu::SETTINGS_MENU_OPEN.load(Ordering::Relaxed) || crate::romevi_host::pointer_capturing();
-    match message {
-        wm::WM_SETCURSOR => {
-            if super::gameinput::native_mouse_enabled()
-                && (lparam & 0xffff) == wm::HTCLIENT as isize
-            {
-                unsafe {
-                    if super::gameinput::mouse_captured() {
-                        wm::SetCursor(std::ptr::null_mut());
-                    } else if !menu_open && super::gameinput::is_map_dragging() {
-                        wm::SetCursor(wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_SIZEALL));
-                    } else {
-                        wm::SetCursor(wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_ARROW));
-                    }
-                }
-                return 1;
-            }
-        }
-        wm::WM_INPUT => {
-            if super::gameinput::mouse_captured() {
-                super::gameinput::on_raw_input(hwnd, lparam);
-                return 0;
-            }
-        }
-        wm::WM_KILLFOCUS => {
-            MOUSE_DRAGGING.store(false, Ordering::Relaxed);
-            super::gameinput::mnk::forget_buttons();
-            release_drag_capture(hwnd);
-            capture_mouse(hwnd, false);
-            super::gameinput::on_window_unfocused(std::ptr::null_mut());
-        }
-        wm::WM_NCDESTROY => {
-            MOUSE_DRAGGING.store(false, Ordering::Relaxed);
-            super::gameinput::mnk::forget_buttons();
-            release_drag_capture(hwnd);
-            capture_mouse(hwnd, false);
-            super::gameinput::on_window_unfocused(hwnd);
-        }
-        wm::WM_ENTERSIZEMOVE | wm::WM_NCLBUTTONDOWN => {
-            MOUSE_DRAGGING.store(true, Ordering::Relaxed);
-            capture_mouse(hwnd, false);
-        }
-        wm::WM_EXITSIZEMOVE => {
-            if MOUSE_DRAGGING.swap(false, Ordering::Relaxed) {
-                capture_mouse(hwnd, true);
-            }
-        }
-        wm::WM_MOUSEMOVE if !menu_open => {
-            let (x, y) = client_xy(lparam);
-            super::gameinput::on_ui_mouse_move(hwnd, x, y, client_size(hwnd));
-        }
-        wm::WM_LBUTTONDOWN => {
-            MOUSE_DRAGGING.store(false, Ordering::Relaxed);
-            capture_mouse(hwnd, true);
-            if !menu_open {
-                let (x, y) = client_xy(lparam);
-                let size = client_size(hwnd);
-                if super::gameinput::on_client_lbutton_down(hwnd, x, y, size) {
-                    return 0;
-                }
-                if crate::mousehook::is_map_active() && super::gameinput::menu_mouse_enabled() {
-                    unsafe { SetCapture(hwnd) };
-                }
-            }
-        }
-        wm::WM_LBUTTONUP => {
-            super::gameinput::on_lbutton_up(hwnd);
-            if !super::gameinput::is_ui_map_button_held() {
-                release_drag_capture(hwnd);
-            }
-        }
-        wm::WM_RBUTTONDOWN if !menu_open => {
-            let (x, y) = client_xy(lparam);
-            super::gameinput::on_ui_rbutton_down(hwnd, x, y, client_size(hwnd));
-        }
-        wm::WM_RBUTTONUP => {
-            super::gameinput::on_rbutton_up();
-        }
-        wm::WM_MBUTTONDOWN if !menu_open => {
-            let (x, y) = client_xy(lparam);
-            super::gameinput::on_ui_mbutton_down(hwnd, x, y, client_size(hwnd));
-            if crate::mousehook::is_map_active() && super::gameinput::menu_mouse_enabled() {
-                unsafe { SetCapture(hwnd) };
-            }
-        }
-        wm::WM_MBUTTONUP => {
-            super::gameinput::on_mbutton_up(hwnd);
-            if !super::gameinput::is_ui_map_button_held() {
-                release_drag_capture(hwnd);
-            }
-        }
-        wm::WM_XBUTTONDOWN if !menu_open => {
-            let button = ((wparam >> 16) & 0xffff) as u16;
-            super::gameinput::on_ui_xbutton_down(button);
-        }
-        wm::WM_XBUTTONUP => {
-            let button = ((wparam >> 16) & 0xffff) as u16;
-            super::gameinput::on_ui_xbutton_up(button);
-        }
-        wm::WM_MOUSEWHEEL => {
-            let delta = ((wparam >> 16) as u16) as i16;
-            if crate::romevi_host::pointer_capturing() {
-                crate::romevi_host::wheel(delta);
-                return 0;
-            } else if menu_open {
-                larp_gpu::push_settings_menu_wheel(delta);
-                return 0;
-            } else if super::gameinput::mouse_captured() {
-                super::gameinput::on_mouse_wheel(delta);
-                return 0;
-            } else if crate::mousehook::is_menu_or_paused()
-                && super::gameinput::menu_mouse_enabled()
-            {
-                if let Some((x, y)) = wheel_client_xy(hwnd) {
-                    super::gameinput::refresh_ui_cursor(x, y, client_size(hwnd));
-                }
-                super::gameinput::on_ui_mouse_wheel(delta);
-                return 0;
-            }
-        }
-        wm::WM_KEYDOWN if (lparam & (1 << 30)) == 0 && !menu_open => match wparam as u32 {
-            0x77 if super::gameinput::native_mouse_enabled() => {
-                crate::mousehook::toggle_vehicle_auto_center();
-                return 0;
-            }
-            vk if super::gameinput::capture_key(vk, false, super::gameinput::native_mouse_enabled(), menu_open) => {
-                super::gameinput::toggle_user_mouse_capture(hwnd);
-                return 0;
-            }
-            0xDB if super::gameinput::native_mouse_enabled() => {
-                super::gameinput::adjust_mouse_sensitivity(1.0 / 1.15);
-                return 0;
-            }
-            0xDD if super::gameinput::native_mouse_enabled() => {
-                super::gameinput::adjust_mouse_sensitivity(1.15);
-                return 0;
-            }
-            _ => {}
-        },
-        wm::WM_ACTIVATE => {
-            let active = wparam & 0xffff != wm::WA_INACTIVE as usize;
-            if !active {
-                MOUSE_DRAGGING.store(false, Ordering::Relaxed);
-            }
-            capture_mouse(hwnd, active);
-        }
-        wm::WM_ACTIVATEAPP if wparam == 0 => {
-            release_drag_capture(hwnd);
-            super::gameinput::on_window_unfocused(std::ptr::null_mut());
-        }
-        wm::WM_SETFOCUS => capture_mouse(hwnd, true),
-        wm::WM_MOVE | wm::WM_SIZE => {
-            if !MOUSE_DRAGGING.load(Ordering::Relaxed) {
-                capture_mouse(hwnd, true);
-            }
-            super::gameinput::refresh_cursor_clip(hwnd);
-        }
-        _ => {}
-    }
-    if super::gameinput::pads_only() && keys_or_mouse(message) {
-        return unsafe { wm::DefWindowProcW(hwnd, message, wparam, lparam) };
-    }
     // Alt+Enter is the layer's (a console title has no such key): the
     // window the picture is shown in becomes a borderless one over its
     // monitor, or goes back.
     if larp_gpu::alt_enter(hwnd, message, wparam, lparam) {
         return 0;
+    }
+    // Mouse and keyboard (`gameinput::mnk`): buttons, the wheel, the cursor.
+    if let Some(handled) = larp_gpu::window_input(hwnd, message, wparam, lparam) {
+        return handled;
     }
     // SAFETY: the procedure `hook` stored, called the way the system would.
     unsafe {
@@ -638,6 +298,8 @@ pub fn wait_for_previous() {
 }
 
 fn end() {
+    // Release stiff DualSense triggers and stop pad rumble before ending.
+    super::gameinput::shutdown();
     // Compiled host pipelines kept for the next run.
     larp_gpu::pipeline::save_pipeline_cache();
     // SAFETY: ends this process, as the console ends a suspended title.
