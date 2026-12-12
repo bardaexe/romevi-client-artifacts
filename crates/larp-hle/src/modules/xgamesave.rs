@@ -30,6 +30,7 @@ use super::xgameruntime::{
 };
 use super::{storage, xuser};
 use crate::runtime;
+pub(crate) mod preferences;
 
 pub const PROVIDER: Guid = Guid::new(
     0x704c_3f58,
@@ -347,6 +348,7 @@ fn used_bytes(root: &Path) -> u64 {
 
 struct Provider {
     root: PathBuf,
+    preferences: Option<(PathBuf, Vec<String>)>,
 }
 struct Container {
     name: String,
@@ -380,15 +382,24 @@ impl Provider {
     /// configuration id), under `saves`. An empty id names no
     /// configuration, like none: as a folder name it would be the user's
     /// folder itself, where the other configurations' folders are.
-    fn open(saves: &Path, config: Option<&str>) -> Result<Provider, HRESULT> {
+    fn open_with_preferences(
+        saves: &Path,
+        config: Option<&str>,
+        preferred: Option<(PathBuf, Vec<String>)>,
+    ) -> Result<Provider, HRESULT> {
         let config = config.filter(|c| !c.is_empty()).unwrap_or("default");
         let root = saves
             .join(format!("{:016X}", xuser::XUID))
             .join(file_name(config));
         std::fs::create_dir_all(&root).map_err(|_| NO_ACCESS)?;
+        let preferences = preferred.map(|(saves, names)| -> Result<_, HRESULT> {
+            let root = saves.join(format!("{:016X}", xuser::XUID)).join(file_name(config));
+            std::fs::create_dir_all(&root).map_err(|_| NO_ACCESS)?;
+            Ok((root, names))
+        }).transpose()?;
         let _saves = saves_lock();
         containers(&root); // converts old containers now
-        Ok(Provider { root })
+        Ok(Provider { root, preferences })
     }
 
     fn remaining(&self) -> u64 {
@@ -399,8 +410,24 @@ impl Provider {
     fn container(&self, name: &str) -> Container {
         Container {
             name: name.to_owned(),
-            dir: container_dir(&self.root, name),
+            dir: container_dir(self.root_for(name), name),
         }
+    }
+
+    fn root_for(&self, name: &str) -> &Path {
+        self.preferences.as_ref()
+            .filter(|(_, names)| names.iter().any(|entry| entry == name))
+            .map_or(self.root.as_path(), |(root, _)| root.as_path())
+    }
+
+    /// Persistent preferences replace only the explicitly selected containers.
+    fn containers(&self) -> Vec<(String, PathBuf)> {
+        let mut result = containers(&self.root);
+        if let Some((root, names)) = &self.preferences {
+            result.retain(|(name, _)| !names.contains(name));
+            result.extend(containers(root).into_iter().filter(|(name, _)| names.contains(name)));
+        }
+        result
     }
 }
 
@@ -609,10 +636,10 @@ pub struct BlobInfo {
 
 /// Calls `callback` with the information of each container that passes
 /// `keep` until it returns false; never under our lock (it may call us).
-fn report(root: &Path, keep: impl Fn(&str) -> bool, context: *mut c_void, callback: ContainerCallback) {
+fn report(provider: &Provider, keep: impl Fn(&str) -> bool, context: *mut c_void, callback: ContainerCallback) {
     let infos: Vec<(CString, CString, u32, u64, i64)> = {
         let _saves = saves_lock();
-        containers(root)
+        provider.containers()
             .into_iter()
             .filter(|(name, _)| keep(name))
             .filter_map(|(name, dir)| current_named(&dir, &name).ok().flatten())
@@ -664,7 +691,9 @@ extern "system" fn initialize_async(
     let result = if saves.parent().is_none_or(|p| p.as_os_str().is_empty()) {
         Err(NO_ACCESS)
     } else {
-        Provider::open(&saves, text(config).as_deref()).map(|p| xasync::bytes(give(p)))
+        Provider::open_with_preferences(&saves, text(config).as_deref(),
+            preferences::policy::provider(runtime::title().id))
+            .map(|p| xasync::bytes(give(p)))
     };
     xasync::finished_with(block, (&raw const INIT).cast(), result)
 }
@@ -700,7 +729,7 @@ extern "system" fn delete_async(
     block: *mut AsyncBlock,
 ) -> HRESULT {
     let hr = match (get(provider), text(name)) {
-        (Some(p), Some(name)) if valid_container(&name) => delete(&p.root, &name),
+        (Some(p), Some(name)) if valid_container(&name) => delete(p.root_for(&name), &name),
         (Some(_), Some(_)) => INVALID_CONTAINER_NAME,
         _ => E_INVALIDARG,
     };
@@ -726,7 +755,7 @@ extern "system" fn container_info(
     if !valid_container(&name) {
         return INVALID_CONTAINER_NAME;
     }
-    report(&p.root, |n| n == name, context, callback);
+    report(p, |n| n == name, context, callback);
     S_OK
 }
 
@@ -739,7 +768,7 @@ extern "system" fn enumerate_containers(
     let (Some(p), Some(callback)) = (get(provider), callback) else {
         return E_INVALIDARG;
     };
-    report(&p.root, |_| true, context, callback);
+    report(p, |_| true, context, callback);
     S_OK
 }
 

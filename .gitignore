@@ -1,11 +1,8 @@
 /target/
+**/target/
 /dist/
 /Run-Bench.ps1
 node_modules/
-/apps/launcher/src-tauri/target/
-/apps/launcher/dist/
-/launcher/src-tauri/target/
-/launcher/dist/
 
 *.log
 *.part
@@ -18,18 +15,30 @@ node_modules/
 *.rpf
 *.xvd
 *.xs
+.env
+*.pem
+*.pfx
+*.key
 
 # Local runtime downloads and game-derived data.
 /D3D12/
 /dlss/
 /fsr/
+/mfg/
 /streamline/
 /sdl3-license.txt
 /.cache/
-/cache/
-/data/
+/cache*/
+/data*/
 /dumps/
 /game/
 /logs/
 /saves/
 /storage/
+/.qa/
+
+# ROME VI launch state (packaging/bin/launch.ps1).
+/preferences/
+/framework/
+/game-dir.txt
+/romevi-settings.txt

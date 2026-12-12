@@ -1155,6 +1155,12 @@ unsafe fn restore_code_bytes(target: usize, orig: &[u8]) {
 /// if this build has a weather hook table (`larp_game::hooks::Hooks::weather`).
 /// Call before the title runs.
 pub fn install(blake3_hex: &str, base: usize) {
+    // Online (ROME VI), the title's own weather: a local schedule fix would
+    // make each player's sky differ.
+    if cfg!(feature = "romevi-required") {
+        tracing::debug!("weather: not installed online");
+        return;
+    }
     if !env_enabled() {
         tracing::debug!("weather: not installed (LARP_WEATHER_FIX=1 installs the fixes)");
         return;

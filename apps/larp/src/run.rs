@@ -14,13 +14,18 @@ pub fn run(
     card_budget: Option<u64>,
     title_args: &[String],
 ) -> Result<()> {
+    #[cfg(feature="romevi-required")]
+    if execute {
+        anyhow::ensure!(std::env::var("ROMEVI_ENABLED").as_deref()==Ok("1") && std::env::var("ROMEVI_LAUNCHER_PIPE").is_ok() && std::env::var("ROMEVI_LAUNCHER_SECRET").is_ok(),"Keep launcher open to play online.");
+    }
     use std::sync::Arc;
     use larp_hle::{HleResolver, HostPolicy};
     use larp_loader::{BindReport, UnimplementedPolicy, WithTitleDlls};
 
     // A title that relaunched itself: the old process must be gone first.
     larp_hle::modules::lifecycle::wait_for_previous();
-    let cfg = larp_core::Config::load()?;
+    let mut cfg = larp_core::Config::load()?;
+    larp_hle::romevi_host::prepare_storage(&mut cfg).map_err(anyhow::Error::msg)?;
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let prepared = larp_loader::prepare(&original)?;
     let hash = prepared.original_hash.to_hex();
@@ -290,6 +295,9 @@ pub fn run(
     crate::hooks::speech(&hash, image.base());
     crate::hooks::video_planes(&hash, image.base());
     crate::heap_events::heap_events(&hash, image.base());
+    // SAFETY: optional external framework registers verified hooks before the
+    // title starts; its implementation and game-specific bindings stay in DLLs.
+    unsafe { larp_hle::romevi_host::install(image.base(),image.info().size_of_image,&hash) }.map_err(anyhow::Error::msg)?;
     let late = LateDlls {
         host: resolver.host.clone(),
         title_dir: title_dir.to_owned(),

@@ -186,6 +186,11 @@ fn unlisted_resolution() -> Option<(u32, u32)> {
 /// Loads the `.dll` and `.asi` mods ([`mod_dirs`], [`load_folders`]), unless
 /// `LARP_NO_MODS=1`.
 pub fn load_mods() {
+    // Online (ROME VI), no third-party native code in the game process.
+    if cfg!(feature = "romevi-required") {
+        tracing::info!("mods: off online");
+        return;
+    }
     if std::env::var("LARP_NO_MODS").is_ok_and(|v| v.trim() == "1") {
         tracing::info!("mods: off (LARP_NO_MODS=1)");
         return;

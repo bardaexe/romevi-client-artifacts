@@ -1,5 +1,29 @@
 # Changelog
 
+## ROME VI port (on VODKA 0.5.5)
+
+ROME VI's game client runtime now runs on VODKA 0.5.5 in place of its earlier
+CNF larp base. The VODKA entries below are upstream's.
+
+- **ROME VI host:** the external framework attaches through the same host
+  ABI (`HostV1`, version 1) before the title starts; `replace_call` joins
+  VODKA's call-site hooks; the framework's text and bitmap UI is drawn by
+  VODKA's overlay (a bottom-right status place added); its keyboard, mouse
+  and wheel are routed through VODKA's mouse and keyboard layer, which pauses
+  the game's input while the framework has it, as it does for F10.
+- **Online saves and preferences:** each free-roam run gets fresh saves per
+  server world; the game's settings and F10's persist apart from them.
+  Story mode is gone: free-roam is the only mode.
+- **Launcher required:** the `romevi-required` build starts only from the
+  ROME VI launcher.
+- **Off online:** third-party `mods\` DLLs and ASIs, the weather schedule
+  fix and the crowd and traffic density sliders, so every player's world is
+  the title's own.
+- **Package:** no VODKA launcher or updater. The release carries
+  `larp-multiplayer.exe`, its shaders, the framework and the runtimes
+  (Agility SDK, DLSS, Streamline, FidelityFX, XeSS, SDL3) fetched with
+  pinned hashes. NVIDIA RTX cards only, as VODKA.
+
 ## 0.5.5 — Warm Pipeline Manifest, Red Smoke Compiler Fix, Ray Reconstruction Moiré Fix, 16:10, Languages & Launcher Polish
 
 > **First launch after upgrading (~5–7 min one-time, >92% cache preserved):** Fixing the `narrow_guarded_selects` shader compiler bug triggers a one-time CPU DXIL re-translation and recompiles only the ~5% of pipelines (`~5,520` of `107,356`) whose DXIL actually changed — **over 92% of your existing D3D12 pipeline blobs remain cached on disk**. Every launch after that uses the new **Warm Pipeline Manifest** (`warm-manifest-v1.bin`) and completes startup in **~10 seconds**.

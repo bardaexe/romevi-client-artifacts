@@ -186,7 +186,7 @@ fn wheel() -> MutexGuard<'static, Wheel> {
 /// A `WM_MOUSEWHEEL` delta from the window procedure: counted while mouse
 /// and keyboard is on, the window has the focus and F10 is closed.
 pub(crate) fn wheel_scroll(hwnd: HWND, delta: i32) {
-    if enabled() && !MENU_OPEN.load(Relaxed) && unsafe { wm::GetForegroundWindow() } == hwnd {
+    if enabled() && !pointer_taken() && unsafe { wm::GetForegroundWindow() } == hwnd {
         wheel().scroll(delta);
         crate::native_actions::note_wheel(delta);
     }
@@ -195,7 +195,7 @@ pub(crate) fn wheel_scroll(hwnd: HWND, delta: i32) {
 /// True while mouse button `vk` (`1..=6`) is held in-world (combining `WM_*BUTTONDOWN`
 /// latching with live `GetAsyncKeyState` while respecting `SWALLOWED` and UI focus).
 pub(crate) fn mouse_button_held(vk: u8) -> bool {
-    if !is_mouse_button(vk) || MENU_OPEN.load(Relaxed) || crate::mouselook::ui_mode() != UiMode::None {
+    if !is_mouse_button(vk) || pointer_taken() || crate::mouselook::ui_mode() != UiMode::None {
         return false;
     }
     if SWALLOWED.load(Relaxed) & (1 << vk) != 0 {
@@ -213,8 +213,22 @@ pub(crate) fn user_unlocked() -> bool {
     USER_UNLOCKED.load(Relaxed)
 }
 
+/// The F10 menu or an external framework's UI (`crate::romevi_host`) has
+/// the input: nothing of it is the world's.
 pub(crate) fn menu_open() -> bool {
-    MENU_OPEN.load(Relaxed)
+    MENU_OPEN.load(Relaxed) || crate::romevi_host::capturing() || crate::romevi_host::pointer_capturing()
+}
+
+/// The F10 menu or an external framework's UI has the mouse: neither the
+/// look, the title's menus nor the bindings get it.
+fn pointer_taken() -> bool {
+    MENU_OPEN.load(Relaxed) || crate::romevi_host::pointer_capturing()
+}
+
+/// The F10 menu or an external framework's UI has the keyboard (typing in
+/// it is no hotkey).
+fn keys_taken() -> bool {
+    MENU_OPEN.load(Relaxed) || crate::romevi_host::capturing()
 }
 
 /// The native look's settings (`crate::mouselook`): `NativeAim` (1, or 0
@@ -1202,7 +1216,7 @@ pub(crate) fn reset_defaults() -> Result<PathBuf, String> {
 /// and the cursor held at the window's centre for the look.
 pub(crate) fn hides_cursor() -> bool {
     enabled()
-        && !MENU_OPEN.load(Relaxed)
+        && !pointer_taken()
         && !USER_UNLOCKED.load(Relaxed)
         && (crate::mouselook::captured() || mouse().centered)
 }
@@ -1480,7 +1494,7 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     let hwnd = unsafe { wm::GetForegroundWindow() };
     let mut pid = 0;
     unsafe { wm::GetWindowThreadProcessId(hwnd, &mut pid) };
-    if MENU_OPEN.load(Relaxed) || hwnd.is_null() || pid != std::process::id() {
+    if pointer_taken() || keys_taken() || hwnd.is_null() || pid != std::process::id() {
         crate::mouselook::set_captured(hwnd, false);
         crate::mouselook::set_right_stick_override(false);
         crate::mouselook::set_stick_routed(false);
@@ -1763,6 +1777,24 @@ static SWALLOWED: AtomicU32 = AtomicU32::new(0);
 /// the cursor hidden over the client area while the look holds it. Every
 /// message but a hidden cursor's goes on to the window as before.
 pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lparam: isize) -> Option<isize> {
+    // An external framework's UI with the mouse: the arrow shows, the wheel
+    // is the UI's, and nothing goes to the title's menus or the bindings.
+    if crate::romevi_host::pointer_capturing() {
+        match message {
+            wm::WM_SETCURSOR if (lparam & 0xFFFF) as u32 == wm::HTCLIENT => {
+                // SAFETY: plain Win32 calls on the window's thread; a system cursor.
+                unsafe { wm::SetCursor(wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_ARROW)) };
+                return Some(1);
+            }
+            wm::WM_MOUSEWHEEL => {
+                crate::romevi_host::wheel((wparam >> 16) as u16 as i16);
+                return Some(0);
+            }
+            wm::WM_KILLFOCUS => forget_buttons(),
+            _ => {}
+        }
+        return None;
+    }
     if !enabled() {
         return None;
     }
@@ -1781,7 +1813,7 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
         }
     }
     crate::mouselook::window_message(hwnd, message, lparam);
-    if !MENU_OPEN.load(Relaxed)
+    if !pointer_taken()
         && matches!(
             message,
             wm::WM_LBUTTONDOWN
@@ -1812,7 +1844,7 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
     match message {
         wm::WM_KEYDOWN => {
             let is_repeat = (lparam & (1 << 30)) != 0;
-            if !is_repeat && !MENU_OPEN.load(Relaxed) {
+            if !is_repeat && !keys_taken() {
                 match wparam {
                     0x74 /* VK_F5 */ => {
                         let next = !FORCE_ON_FOOT_MODE.fetch_xor(true, std::sync::atomic::Ordering::SeqCst);

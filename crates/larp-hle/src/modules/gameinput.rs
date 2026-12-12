@@ -421,8 +421,24 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
 
 /// The settings menu's share of a poll (`crate::settings`): the actions
 /// held on the host's pads (joined) and keyboard. While the menu takes the
-/// input the title gets a pad at rest and no keys.
-fn menu_input(pad: PadState, mut keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
+/// input the title gets a pad at rest and no keys. An external framework's
+/// UI (`crate::romevi_host`) is asked first: while it takes the input, the
+/// title and the menu get none of it.
+fn menu_input(pad: PadState, keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
+    if crate::romevi_host::active() {
+        let encoded: Vec<u32> = keys
+            .iter()
+            .take(256)
+            .map(|key| u32::from(key.virtual_key) | (key.code_point.min(0x10_ffff) << 8))
+            .collect();
+        if crate::romevi_host::input(&encoded, pad.buttons, f10_open()) {
+            return (PadState::default(), Vec::new());
+        }
+    }
+    settings_menu_input(pad, keys)
+}
+
+fn settings_menu_input(pad: PadState, mut keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
     use crate::settings as menu;
     // Virtual keys: F10, F7, the arrows, Enter, Escape, Tab, Page Up, Page Down.
     const KEYS: [(u8, u32); 11] = [

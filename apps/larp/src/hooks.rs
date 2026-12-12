@@ -2688,6 +2688,12 @@ fn install_population_group(
 /// Detours the title's population density getters in the image at `base` so
 /// the crowd and traffic density sliders adjust ambient spawns live (larpcity #2563).
 pub fn population(blake3_hex: &str, base: usize) {
+    // Online (ROME VI), every client keeps the title's own ambient
+    // population: the density sliders would make each player's world differ.
+    if cfg!(feature = "romevi-required") {
+        larp_hle::population::mark_hooked(false, false);
+        return;
+    }
     let Some(p) = larp_game::hooks::hooks(blake3_hex).and_then(|h| h.population.as_ref()) else {
         tracing::warn!("hook: none for this build (population): crowd/traffic sliders do nothing");
         larp_hle::population::mark_hooked(false, false);

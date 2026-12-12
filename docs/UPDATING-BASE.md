@@ -1,0 +1,61 @@
+# Carrying ROME VI onto a new VODKA release
+
+This runtime is VODKA (skuza-oss/vodka) with ROME VI's host integration on
+top. The current base is **VODKA 0.5.5, commit `8c65543`**. Both VODKA and
+the earlier ROME VI runtime descend from the CNF larp import
+(`ce75e9b`, "base: upstream cnf src_3"); a file ROME VI changed lightly can
+be carried with a three-way merge from that base, and the input layer, where
+VODKA differs most, by purpose.
+
+ROME VI keeps multiplayer and Lua out of the runtime: they are the external
+framework (`romevi-client.dll`, built from romevi-server). The runtime only
+offers the seam below.
+
+## The seam
+
+| Area | Where | Keep and check |
+| --- | --- | --- |
+| Launcher requirement | `apps/larp/src/run.rs`, `apps/larp/Cargo.toml` (`romevi-required`) | With the feature, `run --execute` refuses to start without `ROMEVI_ENABLED=1`, `ROMEVI_LAUNCHER_PIPE` and `ROMEVI_LAUNCHER_SECRET`. The framework then checks the live launcher session itself. |
+| Attachment | `crates/larp-hle/src/romevi_host.rs`, `romevi_host/abi.rs`, called from `run.rs` after the last hook and before the title's threads | `HostV1` stays 96 bytes, `Regs` 72 and in the order of `larp_loader::callhook::Regs`; `HOST_VERSION` 1. Exports: `romevi_attach_host_v1`, `romevi_storage_context_v1`, `romevi_ui_v1`, `romevi_ui_bitmap_v1`. The DLL is never unloaded. |
+| Code hooks | `crates/larp-loader/src/callhook.rs` | `hook_entry`, `redirect_call` and ROME VI's `replace_call` (with its test); the host bounds every address to the mapped image and accepts registrations only during attachment. |
+| Native UI state | `romevi_host.rs` `native_ui` | Bit 0 a title menu, pause, the map, or F10's or the framework's UI with the mouse; bit 1 the map; bit 2 the weapon/radio wheel. Read from VODKA's `mouselook` (`menu_or_paused`, `map_active`, `radial_wheel_active`). |
+| UI and input | `romevi_host/ui/`, `modules/gameinput.rs` (`menu_input`), `modules/gameinput/mnk.rs` (`menu_open`, `pointer_taken`, `keys_taken`, `window_message`), `mouselook.rs` (`ui_mode`) | The framework is asked first in each poll; while it has the keys the title and F10 get none, while it has the mouse the look, the title's menus' mouse and the bindings get none, the arrow shows and the wheel is the framework's. Wherever VODKA pauses the game's input for F10, the framework's capture must pause it too. |
+| Overlay | `crates/larp-gpu/src/overlay.rs`, `overlay/bitmap.rs` | `show_bitmap`, `show_status_bitmap` (the bottom right `Status` place), `hide_status`, `ui_dpi`, `middle_row_at`; a bitmap goes through the same upload and copy as a text panel. |
+| Online saves | `romevi_host/storage.rs` | `ROMEVI_GAME_MODE=free-roam` with `ROMEVI_SERVER_WORLD` (32 hex) gives each run a fresh `online/<world>/runs/<run>` data folder before any save provider starts; the derived cache is shared. There is no other mode. |
+| Preferences | `modules/xgamesave/preferences/`, `modules/xgamesave.rs`, `runtime.rs` (`settings_file`) | Only the containers `ROMEVI_PREFERENCE_CONTAINERS` names (and F10's `settings.ini`) live in `ROMEVI_PREFERENCES_DIR`, across runs; progress stays in the run's saves. |
+| Online-only switches | `apps/larp/src/mods.rs` (`load_mods`), `weather.rs` (`install`), `hooks.rs` (`population`) | Under `romevi-required` each returns at once: no third-party native mods, no local weather schedule, the title's own crowd and traffic density. |
+| Package | `.github/workflows/release.yml`, `packaging/bin/launch.ps1`, `scripts/get-runtimes.ps1` | No VODKA launcher (`launcher/`), updater, `build-release.ps1` or `publish-mirror.ps1`. Runtimes from `get-runtimes.ps1` with pinned hashes; MFG and DLSSINT8 left out. |
+
+## Steps
+
+1. Import the new VODKA commit on a branch, without `launcher/`, its
+   workflows, `scripts/build-release.ps1` and `scripts/publish-mirror.ps1`,
+   and keep ROME VI's `.github/workflows/release.yml`, `packaging/`,
+   `scripts/next-version.sh`, `last-tag.sh`, `publish-to-portal.py`,
+   `release-notes.py`, `.gitattributes` and this file. Keep VODKA's LICENSE,
+   CHANGELOG and README (as `docs/UPSTREAM-README.md`). Export with
+   `git -c core.autocrlf=false archive` so the files stay LF.
+   Fetching from a VODKA clone brings its `v*` tags: delete them, or the
+   version script counts them.
+2. Carry each row of the seam. `git merge-file` against the previous base
+   does the small files; for the input layer, find VODKA's F10 checks
+   (`MENU_OPEN`, `f10_open`, `menu_open`, `ui_mode`) and give the framework's
+   capture the same effect.
+3. Check that the supported game build is still
+   `b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93`
+   (Series X 1.0.2.1), the build the framework's game adapter
+   (`romevi-game/src/image.rs`) targets.
+4. Test and build:
+   ```powershell
+   cargo test --release --locked -p larp-hle -p larp-loader --lib
+   cargo build --release --locked -p larp --features romevi-required
+   ```
+   and in romevi-server `cargo test --locked -p romevi-client -p romevi-script-plugin`.
+5. In the game, with the framework and a server: launcher start and exit,
+   joining the world, the framework's menus (keyboard, mouse, wheel,
+   dismissal, focus loss), F10 beside them, the map and the weapon wheel,
+   preferences kept across two runs, fresh saves per run, and two clients
+   seeing each other.
+
+Lua resources and the dedicated server need no change for a base update that
+keeps the host ABI. The network protocol is 10.

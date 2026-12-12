@@ -15,6 +15,7 @@
 //! on the recording threads. The performance panel is rasterized and
 //! uploaded by its own worker, so a present only records the copy.
 
+mod bitmap;
 mod font;
 pub mod perf;
 
@@ -90,24 +91,34 @@ pub struct Panel {
 
 /// A place a panel is drawn at, each with a panel of its own: the middle
 /// of the output (the menu's, [`show`]), its top left corner
-/// ([`show_in_corner`]) and the middle of its top ([`show_at_top`]).
+/// ([`show_in_corner`]), the middle of its top ([`show_at_top`]) and its
+/// bottom right corner (an external status picture, [`show_status_bitmap`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Place {
     Middle = 0,
     Corner = 1,
     Top = 2,
+    Status = 3,
 }
 
-const PLACES: [Place; 3] = [Place::Middle, Place::Corner, Place::Top];
+const PLACES: [Place; 4] = [Place::Middle, Place::Corner, Place::Top, Place::Status];
 
 /// A place's panel: whether it shows, and the panel with its number (one
 /// more at each show, over all places).
 struct Slot {
     shown: AtomicBool,
-    panel: Mutex<Option<(u64, Panel)>>,
+    panel: Mutex<Option<(u64, Content)>>,
 }
 
-static SLOTS: [Slot; 3] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 3];
+/// What a place shows: a panel of text, or an external framework's picture
+/// (`larp_hle::romevi_host`), already checked for its size.
+#[derive(Clone)]
+enum Content {
+    Text(Panel),
+    Bitmap(std::sync::Arc<bitmap::Bitmap>),
+}
+
+static SLOTS: [Slot; 4] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 4];
 /// Whether any panel shows: the one thing the present reads while none does.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 /// Held while a place's flag and [`SHOWN`] change together, so that one
@@ -116,6 +127,10 @@ static CHANGING: Mutex<()> = Mutex::new(());
 static NUMBER: AtomicU64 = AtomicU64::new(0);
 
 fn put(place: Place, panel: Panel) {
+    put_content(place, Content::Text(panel));
+}
+
+fn put_content(place: Place, panel: Content) {
     let slot = &SLOTS[place as usize];
     let number = NUMBER.fetch_add(1, Ordering::Relaxed) + 1;
     *slot.panel.lock().unwrap_or_else(|e| e.into_inner()) = Some((number, panel));
@@ -139,6 +154,37 @@ fn take_away(place: Place) {
 /// one shown there.
 pub fn show(panel: Panel) {
     put(Place::Middle, panel);
+}
+
+/// Shows an external RGB24 picture in the middle from the next present on,
+/// in place of the panel there: `width` x `height` pixels laid out for a
+/// client area of `viewport`, scaled to the output. Copied by the same
+/// upload and `CopyTextureRegion` as a panel; false if its sizes are refused.
+pub fn show_bitmap(width: u32, height: u32, viewport: (u32, u32), rgb: &[u8]) -> bool {
+    let Some(bitmap) = bitmap::Bitmap::new(width, height, viewport, rgb) else {
+        return false;
+    };
+    put_content(Place::Middle, Content::Bitmap(std::sync::Arc::new(bitmap)));
+    true
+}
+
+/// [`show_bitmap`] in the bottom right corner, beside whatever the middle shows.
+pub fn show_status_bitmap(width: u32, height: u32, viewport: (u32, u32), rgb: &[u8]) -> bool {
+    let Some(bitmap) = bitmap::Bitmap::new(width, height, viewport, rgb) else {
+        return false;
+    };
+    put_content(Place::Status, Content::Bitmap(std::sync::Arc::new(bitmap)));
+    true
+}
+
+/// Shows no status picture from the next present on.
+pub fn hide_status() {
+    take_away(Place::Status);
+}
+
+/// The window's DPI (96 before it shows), for an external UI's layout.
+pub fn ui_dpi() -> u32 {
+    crate::host::shown_dpi().map_or(96, |(dpi, _)| dpi)
 }
 
 /// Shows no panel in the middle from the next present on.
@@ -481,6 +527,37 @@ fn scale(panel: &Panel, width: u32, height: u32) -> u32 {
     s
 }
 
+/// The row of the middle's panel under the pointer at (`x`, `y`) of a
+/// `width` x `height` output, if a panel of text shows there. Only its
+/// geometry: what is drawn and its scale are unchanged.
+pub fn middle_row_at(x: u32, y: u32, width: u32, height: u32) -> Option<usize> {
+    let panel = SLOTS[Place::Middle as usize].panel.try_lock().ok()?;
+    let (_, Content::Text(panel)) = panel.as_ref()? else {
+        return None;
+    };
+    let factor = scale(panel, width, height);
+    if factor == 0 {
+        return None;
+    }
+    let look = Look::menu(factor);
+    let (w, h) = size(panel, &look);
+    let left = width.checked_sub(w.checked_mul(factor)?)? / 2;
+    let upper = height.checked_sub(h.checked_mul(factor)?)? / 2;
+    if x < left || x >= left + w * factor || y < upper {
+        return None;
+    }
+    let local = (y - upper) / factor;
+    let mut top = top(panel, &look);
+    for (index, row) in panel.rows.iter().enumerate() {
+        let next = top + row_height(&row.band, &look);
+        if (top..next).contains(&local) {
+            return Some(index);
+        }
+        top = next;
+    }
+    None
+}
+
 /// A panel drawn: `width` x `height` pixels, RGB, rows top to bottom.
 pub(crate) struct Picture {
     pub(crate) width: u32,
@@ -728,8 +805,13 @@ pub(crate) unsafe fn encode(picture: &Picture, texel: Texel, to: *mut u8, pitch:
 /// The panel to draw at `place`: its number, its picture and the look it
 /// was drawn with (`look_of` gives it, or none if the panel does not fit),
 /// unless it is the one numbered `drawn`. Drawn outside the place's lock,
-/// which [`show`] takes.
-fn picture(place: Place, drawn: u64, look_of: impl FnOnce(&Panel) -> Option<Look>) -> Option<(u64, Picture, Look)> {
+/// which [`show`] takes. A picture is scaled to the `output`.
+fn picture(
+    place: Place,
+    drawn: u64,
+    look_of: impl FnOnce(&Panel) -> Option<Look>,
+    output: (u32, u32),
+) -> Option<(u64, Picture, Look)> {
     let (number, panel) = {
         let panel = SLOTS[place as usize].panel.lock().unwrap_or_else(|e| e.into_inner());
         let (number, panel) = panel.as_ref()?;
@@ -738,8 +820,13 @@ fn picture(place: Place, drawn: u64, look_of: impl FnOnce(&Panel) -> Option<Look
         }
         (*number, panel.clone())
     };
-    let look = look_of(&panel)?;
-    Some((number, raster(&panel, look), look))
+    match panel {
+        Content::Text(panel) => {
+            let look = look_of(&panel)?;
+            Some((number, raster(&panel, look), look))
+        }
+        Content::Bitmap(bitmap) => Some((number, bitmap.picture(output)?, Look::menu(1))),
+    }
 }
 
 pub(crate) use copy::record;
@@ -789,7 +876,7 @@ mod copy {
         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * 8.0).round() / 8.0).clamp(0.5, 4.0)
     }
 
-    static DRAWN: [Mutex<Option<Drawn>>; 3] = [const { Mutex::new(None) }; 3];
+    static DRAWN: [Mutex<Option<Drawn>>; 4] = [const { Mutex::new(None) }; 4];
 
     fn texel(format: DXGI_FORMAT) -> Option<Texel> {
         Some(match format {
@@ -888,9 +975,9 @@ mod copy {
                 let s = scale(panel, width, height);
                 (s > 0).then(|| Look::menu(s))
             }
-            Place::Corner | Place::Top => corner_look(panel, width, height),
+            Place::Corner | Place::Top | Place::Status => corner_look(panel, width, height),
         };
-        if let Some((number, picture, look)) = picture(place, d.number, look_of) {
+        if let Some((number, picture, look)) = picture(place, d.number, look_of, (width, height)) {
             let inset = if place == Place::Middle { 0 } else { look.px(CORNER_INSET) };
             d.panel = Some(prepare(host, &picture, format, texel, inset)?);
             d.number = number;
@@ -916,6 +1003,7 @@ mod copy {
             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
             Place::Corner => (inset, inset),
             Place::Top => ((width - f.Width) / 2, inset),
+            Place::Status => (width - f.Width - inset, height - f.Height - inset),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
             // SAFETY: a borrowed pointer the location never releases.

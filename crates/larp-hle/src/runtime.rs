@@ -124,7 +124,8 @@ impl Title {
     /// The layer's settings file for the title (`crate::settings`): beside
     /// the saves.
     pub fn settings_file(&self) -> PathBuf {
-        self.storage.with_file_name("settings.ini")
+        crate::modules::xgamesave::preferences::policy::settings_file(self.id)
+            .unwrap_or_else(|| self.storage.with_file_name("settings.ini"))
     }
 }
 

@@ -876,9 +876,12 @@ thread_local! {
 use crate::modules::gameinput::menumouse::{self as mm, UiMode};
 
 /// What the mouse is for now: the map, a menu, or the world (also with F10
-/// open, or without the hooks).
+/// or an external framework's UI open, or without the hooks).
 pub fn ui_mode() -> UiMode {
-    if !MENUS_ON.load(Ordering::Relaxed) || crate::modules::gameinput::f10_open() {
+    if !MENUS_ON.load(Ordering::Relaxed)
+        || crate::modules::gameinput::f10_open()
+        || crate::romevi_host::pointer_capturing()
+    {
         return UiMode::None;
     }
     if map_active() {
