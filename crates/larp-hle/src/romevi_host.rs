@@ -3,11 +3,11 @@ use std::{path::Path,sync::{Mutex,OnceLock,atomic::{AtomicBool,Ordering}}};
 use windows_sys::Win32::System::{Diagnostics::Debug::ReadProcessMemory,LibraryLoader::{LoadLibraryW,GetProcAddress},Threading::GetCurrentProcess};
 mod abi;
 mod ui;
-mod nui;
+mod input_hook;
 mod storage;
 pub use storage::prepare as prepare_storage;
 pub use ui::{capturing,pointer_capturing,input,active,wheel};
-pub use nui::{active as pages_active,input as pages_input};
+pub use input_hook::{active as input_hook_active,input as input_hook};
 use abi::{HostV1,Before};
 static REGION:OnceLock<(usize,usize)>=OnceLock::new();
 static REGISTERING:AtomicBool=AtomicBool::new(false);
@@ -64,11 +64,16 @@ pub unsafe fn install(base:usize,size:u32,hash:&str)->Result<(),String> {
         let callback=unsafe {std::mem::transmute::<unsafe extern "system" fn()->isize,ui::BitmapCallback>(symbol)};
         ui::install_bitmap(callback)?;
     }
-    // SAFETY: optional independent pages (NUI) ABI, retained for process lifetime.
-    if let Some(symbol)=unsafe {GetProcAddress(module,c"romevi_nui_v1".as_ptr().cast())} {
-        // SAFETY: the named export implements the picture/input ABI nui.rs documents.
-        let callback=unsafe {std::mem::transmute::<unsafe extern "system" fn()->isize,nui::Callback>(symbol)};
-        nui::install(callback)?;
+    // SAFETY: optional independent input and present hooks, retained for process lifetime.
+    if let Some(symbol)=unsafe {GetProcAddress(module,c"romevi_input_v1".as_ptr().cast())} {
+        // SAFETY: the named export implements the input ABI input_hook.rs documents.
+        let callback=unsafe {std::mem::transmute::<unsafe extern "system" fn()->isize,input_hook::Callback>(symbol)};
+        input_hook::install(callback)?;
+    }
+    if let Some(symbol)=unsafe {GetProcAddress(module,c"romevi_present_v1".as_ptr().cast())} {
+        // SAFETY: the named export implements the frame ABI larp_gpu::present_hook documents.
+        let callback=unsafe {std::mem::transmute::<unsafe extern "system" fn()->isize,larp_gpu::present_hook::Callback>(symbol)};
+        larp_gpu::present_hook::install(callback)?;
     }
     tracing::info!("external ROME VI framework attached");Ok(())
 }

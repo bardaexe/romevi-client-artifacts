@@ -11,13 +11,17 @@ CNF larp base. The VODKA entries below are upstream's.
   VODKA's overlay (a bottom-right status place added); its keyboard, mouse
   and wheel are routed through VODKA's mouse and keyboard layer, which pauses
   the game's input while the framework has it, as it does for F10.
-- **Pages (NUI):** the framework's web pages (the `ui_page` of a server's
-  resources, rendered by `framework/romevi-nui.exe`) are drawn over the game
-  with alpha, after the title's own planes and under the layer's panels
-  (`romevi_nui_v1`); while a page has the focus it has the keyboard, and
-  with a cursor the mouse and wheel. Pages play sound and video: the package
-  has `framework/nui/` (the program with GStreamer's libraries, plugins and
-  licences), at the game's volume.
+- **Present and input hooks:** two optional, feature-neutral exports of the
+  framework join the host ABI. `romevi_present_v1` is called once a frame on
+  both present paths (frame generation's too), after the title's picture and
+  planes and under the layer's panels, with the device, the open command list
+  and the back buffer; `romevi_input_v1` is asked first in each input poll
+  and says whether the framework has the keyboard and the mouse. The
+  framework draws its web pages (the `ui_page` of a server's resources,
+  rendered by `framework/nui/romevi-nui.exe`) with them; nothing of the pages
+  is in the layer. Pages play sound and video: `framework/nui/` has the
+  program with GStreamer's libraries, plugins and licences, at the game's
+  volume.
 - **Online saves and preferences:** each free-roam run gets fresh saves per
   server world; the game's settings and F10's persist apart from them.
   Story mode is gone: free-roam is the only mode.

@@ -425,15 +425,16 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
 /// UI (`crate::romevi_host`) is asked first: while it takes the input, the
 /// title and the menu get none of it.
 fn menu_input(pad: PadState, keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
-    if crate::romevi_host::active() || crate::romevi_host::pages_active() {
+    if crate::romevi_host::active() || crate::romevi_host::input_hook_active() {
         let encoded: Vec<u32> = keys
             .iter()
             .take(256)
             .map(|key| u32::from(key.virtual_key) | (key.code_point.min(0x10_ffff) << 8))
             .collect();
-        // The framework's web pages (NUI) first: a page with the keyboard
-        // has it before the framework's own panels and the title.
-        if crate::romevi_host::pages_input(&encoded, f10_open()) {
+        // The framework's input hook first (what it draws over the game,
+        // such as its web pages): with the keyboard it has it before the
+        // framework's own panels and the title.
+        if crate::romevi_host::input_hook(&encoded, f10_open()) {
             return (PadState::default(), Vec::new());
         }
         if crate::romevi_host::active() && crate::romevi_host::input(&encoded, pad.buttons, f10_open()) {

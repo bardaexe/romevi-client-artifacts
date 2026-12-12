@@ -5,7 +5,7 @@ mod bitmap;
 pub(super) mod keyboard;
 pub(super) use bitmap::install as install_bitmap;
 pub(super) use bitmap::Callback as BitmapCallback;
-pub fn wheel(delta:i16){if super::nui::pointer_capturing(){super::nui::wheel(delta);}else if pointer_capturing(){bitmap::wheel(delta);}}
+pub fn wheel(delta:i16){if super::input_hook::pointer_capturing(){super::input_hook::wheel(delta);}else if pointer_capturing(){bitmap::wheel(delta);}}
 type Input=unsafe extern "C" fn(*const u32,usize,u32,u32,*mut u8,usize)->isize;
 static INPUT:OnceLock<Input>=OnceLock::new();
 static CAPTURING:AtomicBool=AtomicBool::new(false);
@@ -13,8 +13,8 @@ static POINTER_CAPTURING:AtomicBool=AtomicBool::new(false);
 static PREVIOUS:Mutex<Option<String>>=Mutex::new(None);
 static POINTER:Mutex<Option<(i32,i32)>>=Mutex::new(None);
 pub(super) fn install(input:Input)->Result<(),String>{INPUT.set(input).map_err(|_|"Framework UI already registered".into())}
-pub fn capturing()->bool{CAPTURING.load(Ordering::Acquire) || super::nui::capturing()}
-pub fn pointer_capturing()->bool{POINTER_CAPTURING.load(Ordering::Acquire) || super::nui::pointer_capturing()}
+pub fn capturing()->bool{CAPTURING.load(Ordering::Acquire) || super::input_hook::capturing()}
+pub fn pointer_capturing()->bool{POINTER_CAPTURING.load(Ordering::Acquire) || super::input_hook::pointer_capturing()}
 fn capture(pointer:bool,keys:bool){POINTER_CAPTURING.store(pointer,Ordering::Release);CAPTURING.store(keys,Ordering::Release);}
 pub fn active()->bool{INPUT.get().is_some()}
 pub fn input(keys:&[u32],pads:u32,blocked:bool)->bool {

@@ -14529,16 +14529,16 @@ impl Host {
                     copy.hold(Box::new(inputs));
                 }
             }
-            // A framework's pages over the picture, if it shows any (`crate::nui`).
-            let pages = crate::nui::shown();
-            let mut pages_kept = None;
-            if drawn || pages {
+            // A framework's drawing over the picture, if it has a hook (`crate::present_hook`).
+            let hook = crate::present_hook::active();
+            let mut hook_kept = None;
+            if drawn || hook {
                 to(&mut state, D3D12_RESOURCE_STATE_RENDER_TARGET);
                 for plane in &over {
                     crate::planes::record(self, list, &back, size, format, &plane.0.texture, plane.1, true);
                 }
-                if pages {
-                    pages_kept = crate::nui::record(self, list, &back, size, format);
+                if hook {
+                    hook_kept = crate::present_hook::record(self, list, &back, size, format);
                 }
             }
             let capture = crate::capture::wanted(frame)
@@ -14590,7 +14590,7 @@ impl Host {
                 // Until the list that copies from it has run.
                 retire(panel);
             }
-            if let Some(kept) = pages_kept {
+            if let Some(kept) = hook_kept {
                 // As above.
                 retire(kept);
             }
