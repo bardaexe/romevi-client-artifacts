@@ -102,7 +102,7 @@ fn seed_inner(source_saves:&Path,target_saves:&Path,name:&str,preserve:bool)->io
     }
 
     #[test]
-    fn fresh_roleplay_runs_keep_settings_and_native_preferences_but_not_story() {
+    fn fresh_online_runs_keep_settings_and_native_preferences_but_not_story() {
         use super::super::{Provider, read};
         let fixture = Scratch::new();
         let source = fixture.0.join("solo");
@@ -126,7 +126,7 @@ fn seed_inner(source_saves:&Path,target_saves:&Path,name:&str,preserve:bool)->io
         fs::write(&settings, b"changed F10").unwrap();
         let story = first.container("Player");
         fs::create_dir(&story.dir).unwrap();
-        commit(&story.dir, 1, "Player", "", &[("data", Source::Data(b"roleplay ephemeral"))]).unwrap();
+        commit(&story.dir, 1, "Player", "", &[("data", Source::Data(b"online ephemeral"))]).unwrap();
 
         // A restart must not seed old Solo preferences over changes made online.
         policy.bootstrap(Some(&source)).unwrap();

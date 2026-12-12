@@ -9,16 +9,16 @@ pub(super) fn world()->Option<&'static str>{WORLD.get().map(String::as_str)}
 fn scope(mode:Option<&str>,world:Option<&str>)->Result<Option<String>,String>{
     match mode {
         None|Some("story")=>Ok(None),
-        Some("free-roam")=>world.filter(|value|value.len()==32&&value.bytes().all(|c|c.is_ascii_hexdigit())).map(|value|Some(value.to_ascii_lowercase())).ok_or_else(||"Roleplay startup requires ROMEVI_RP_WORLD (32 hexadecimal characters)".into()),
+        Some("free-roam")=>world.filter(|value|value.len()==32&&value.bytes().all(|c|c.is_ascii_hexdigit())).map(|value|Some(value.to_ascii_lowercase())).ok_or_else(||"online play requires ROMEVI_SERVER_WORLD (32 hexadecimal characters)".into()),
         Some(_)=>Err("ROMEVI_GAME_MODE must be story or free-roam".into()),
     }
 }
 
 pub fn prepare(config:&mut Config)->Result<(),String>{
     crate::modules::xgamesave::preferences::policy::configure()?;
-    let mode=std::env::var("ROMEVI_GAME_MODE").ok();let identity=std::env::var("ROMEVI_RP_WORLD").ok();
+    let mode=std::env::var("ROMEVI_GAME_MODE").ok();let identity=std::env::var("ROMEVI_SERVER_WORLD").ok();
     let Some(world)=scope(mode.as_deref(),identity.as_deref())? else{return Ok(());};
-    if std::env::var("ROMEVI_ENABLED").as_deref()!=Ok("1"){return Err("Roleplay startup requires the external framework".into());}
+    if std::env::var("ROMEVI_ENABLED").as_deref()!=Ok("1"){return Err("online play requires the external framework".into());}
     let clock=SystemTime::now().duration_since(UNIX_EPOCH).map_err(|error|error.to_string())?.as_nanos();
     let original=config.data_dir.clone();
     prepare_paths(config,&world,&format!("{}-{clock}",std::process::id()))?;
@@ -33,10 +33,10 @@ pub fn prepare(config:&mut Config)->Result<(),String>{
 }
 
 fn prepare_paths(config:&mut Config,world:&str,run:&str)->Result<(),String>{
-    let parent=config.data_subdir(&format!("roleplay/{world}/runs")).map_err(|error|error.to_string())?;
+    let parent=config.data_subdir(&format!("online/{world}/runs")).map_err(|error|error.to_string())?;
     let data=parent.join(run);
     // create_dir, not create_dir_all: an existing run is never reused as input.
-    std::fs::create_dir(&data).map_err(|error|format!("creating fresh Roleplay data: {error}"))?;
+    std::fs::create_dir(&data).map_err(|error|format!("creating fresh online save data: {error}"))?;
     // Shader/pipeline artifacts are content-addressed derived data, shared
     // between modes and worlds. Only player saves need a fresh namespace.
     config.data_dir=data;
@@ -47,14 +47,14 @@ fn prepare_paths(config:&mut Config,world:&str,run:&str)->Result<(),String>{
 mod tests {
     use super::*;
     #[test]
-    fn story_keeps_original_namespace_and_roleplay_requires_canonical_scope(){
+    fn single_player_keeps_original_namespace_and_online_requires_canonical_scope(){
         assert_eq!(scope(None,None),Ok(None));assert_eq!(scope(Some("story"),None),Ok(None));
         assert!(scope(Some("free-roam"),None).is_err());assert!(scope(Some("free-roam"),Some("../story")).is_err());
         assert_eq!(scope(Some("free-roam"),Some(&"A".repeat(32))),Ok(Some("a".repeat(32))));
     }
 
     #[test]
-    fn roleplay_keeps_warm_cache_and_does_not_read_story_saves(){
+    fn online_keeps_warm_cache_and_does_not_read_single_player_saves(){
         // Given a Story save and a warmed derived cache in a private fixture.
         struct Scratch(std::path::PathBuf);
         impl Drop for Scratch{
@@ -74,7 +74,7 @@ mod tests {
         std::fs::write(story.join("save"),b"solo profile").unwrap();
         std::fs::write(cache.join("warm-pipeline"),b"derived blob").unwrap();
         let mut config=Config{data_dir:story.clone(),cache_dir:cache.clone(),..Config::default()};
-        // When starting a fresh Roleplay run.
+        // When starting a fresh online run.
         prepare_paths(&mut config,&"a".repeat(32),"run-one").unwrap();
         // Then saves are fresh, and the same warmed cache remains available.
         assert_eq!(config.cache_dir,cache);

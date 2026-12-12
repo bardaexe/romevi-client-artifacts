@@ -86,15 +86,15 @@ if ($Multiplayer) {
     if (-not (Test-Path -LiteralPath $env:ROMEVI_CLIENT_DLL)) { throw 'The external ROME VI client DLL is missing.' }
     $env:ROMEVI_ENABLED='1'
     if (-not $env:ROMEVI_HOME) { $env:ROMEVI_HOME=Join-Path $here 'framework\home' }
-    $roleplay=$env:ROMEVI_GAME_MODE -eq 'free-roam'
-    $testData=Join-Path $here $(if ($roleplay) {'data-roleplay'} else {'data-multiplayer'})
+    $online=$env:ROMEVI_GAME_MODE -eq 'free-roam'
+    $testData=Join-Path $here $(if ($online) {'data-online'} else {'data-multiplayer'})
     if (-not (Test-Path -LiteralPath $testData)) {
         $originalData=Join-Path $here 'data'
-        if (-not $roleplay -and (Test-Path -LiteralPath $originalData)) {Copy-Item -LiteralPath $originalData -Destination $testData -Recurse}
+        if (-not $online -and (Test-Path -LiteralPath $originalData)) {Copy-Item -LiteralPath $originalData -Destination $testData -Recurse}
         else {New-Item -ItemType Directory -Path $testData -Force | Out-Null}
     }
     $env:LARP_DATA_DIR=$testData
-    # Local preferences persist across fresh Roleplay runs; Story slots do not.
+    # Local preferences persist across fresh online runs; single-player slots do not.
     $env:ROMEVI_PREFERENCES_DIR=Join-Path $here 'preferences'
     $env:ROMEVI_PREFERENCE_SOURCE=Join-Path $here 'data-multiplayer'
     $env:ROMEVI_PREFERENCE_CONTAINERS='7952987A:SettingsProfileSettings'

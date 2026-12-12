@@ -76,7 +76,7 @@ impl Policy {
     }
 }
 
-/// Called once before any title thread, for both Story and Roleplay launches.
+/// Called once before any title thread, for both single-player and online launches.
 pub(crate) fn configure() -> Result<(), String> {
     let Some(root) = std::env::var_os("ROMEVI_PREFERENCES_DIR") else { return Ok(()); };
     let text = std::env::var("ROMEVI_PREFERENCE_CONTAINERS")

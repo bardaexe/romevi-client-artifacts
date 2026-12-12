@@ -1,8 +1,8 @@
-# ROME VI (Rage Online Modding Engine VI): CNF Roleplay port
+# ROME VI (Rage Online Modding Engine VI): CNF host port
 
 Private Windows compatibility-host source for ROME VI. This snapshot
 contains the current CND host port, including the external-framework attachment,
-launcher requirement, native keyboard/mouse handling and isolated Roleplay storage.
+launcher requirement, native keyboard/mouse handling and isolated online save storage.
 It contains no title executable, game assets, player saves, caches or credentials.
 The upstream project's attribution and license are retained in
 [the upstream README](docs/UPSTREAM-README.md) and [LICENSE](LICENSE).
@@ -29,12 +29,12 @@ matching ROME VI launcher, which supplies the authenticated session and framewor
 `packaging/bin/launch.ps1` records the runtime launch policy, not a complete
 standalone game installation. Existing personal bindings and cache stay in the
 runtime folder. F10/native preferences use a separate persistent local folder;
-Roleplay progression is prepared in a fresh server-world namespace.
+Online progression is prepared in a fresh server-world namespace.
 
 The host regression suite passed 125 tests with two optional tests ignored on
 2026-12-07. The new persistent preference path also passed a two-run filesystem
 test. Private in-game testing then verified retained 2560x1440/DLSS/Quality
-settings after restart and server-confirmed Roleplay entry. The owner confirmed
+settings after restart and server-confirmed online entry. The owner confirmed
 the tested game worked. The guarded custom-resolution fix retains the native
 render-pool overuse trap while allowing unused fixed pool capacity at lower sizes.
 
