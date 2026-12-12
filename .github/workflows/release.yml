@@ -3,12 +3,15 @@ name: Client release
 # Each push to a channel's branch builds the game client and publishes it on the portal's
 # Downloads page (product "client") on that channel: main is Release, and beta, alpha and dev are
 # their own channels (Dev is shown and served only to the developer role). The launcher installs
-# each channel's newest build from there. The version is major.minor from Cargo.toml and the
-# patch after the channel's last tag: v* on Release, <channel>-v* on the others. The package is the runtime from this repository (ROME VI's port of VODKA,
+# each channel's newest build from there. Builds are numbered 1, 2, 3, ... with one count across
+# the channels (scripts/next-build.py, from the portal's list of every client release): a build
+# goes to Dev first, and the same commit pushed on to Alpha, Beta and Release keeps its number
+# and is built from the same framework commit. The package is the runtime from this repository (ROME VI's port of VODKA,
 # built with `romevi-required`: it starts only from the ROME VI launcher), the runtimes it loads
 # (scripts/get-runtimes.ps1: publisher downloads checked against pinned SHA-256 hashes and
 # signers) and the in-game framework (romevi_client.dll and its Lua runtime) built from
-# romevi-server's main branch, read with the deploy key in the secret ROMEVI_SERVER_DEPLOY_KEY.
+# romevi-server's main branch (a promoted build: the framework commit it was first built with),
+# read with the deploy key in the secret ROMEVI_SERVER_DEPLOY_KEY.
 # No launcher or updater of VODKA's is built or shipped. Patch notes are written from the
 # commits by Claude. Pull requests only build and test. Windows only: the game is.
 
@@ -22,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  # One release at a time per channel, so two runs never take the same version.
-  group: client-release-${{ github.ref }}
+  # One release at a time across the channels, so two runs never take the same build number.
+  group: ${{ github.event_name == 'pull_request' && format('client-pr-{0}', github.ref) || 'client-release' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -52,12 +55,23 @@ jobs:
       version: ${{ steps.pick.outputs.version }}
       publish: ${{ steps.pick.outputs.publish }}
       channel: ${{ steps.pick.outputs.channel }}
-      prefix: ${{ steps.pick.outputs.prefix }}
+      source: ${{ steps.pick.outputs.source }}
+      framework: ${{ steps.pick.outputs.framework }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # The framework's newest commit, for a new build's source (the build job checks it out).
+      - name: Read the framework's commit (romevi-server)
+        uses: actions/checkout@v7
+        with:
+          repository: bardaexe/romevi-server
+          ref: main
+          path: romevi-server
+          ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
       - id: pick
+        env:
+          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
         run: |
           # The channel this branch publishes to; anything else (a pull request) only builds.
           case "${{ github.event_name }}:${{ github.ref }}" in
@@ -67,16 +81,26 @@ jobs:
             push:refs/heads/dev | workflow_dispatch:refs/heads/dev) channel=dev ;;
             *) channel= ;;
           esac
-          prefix=v
-          [ -n "$channel" ] && [ "$channel" != release ] && prefix="$channel-v"
-          current=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml)
-          version=$(PORTAL_PRODUCT=client PORTAL_CHANNEL="${channel:-release}" bash scripts/next-version.sh "$current" "$prefix")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "previous=$(bash scripts/last-tag.sh "$prefix")" >> "$GITHUB_OUTPUT"
+          python3 scripts/next-build.py client "$channel" "$GITHUB_SHA+$(git -C romevi-server rev-parse HEAD)" windows > picked
+          grep -v '^previous=' picked >> "$GITHUB_OUTPUT"
+          value() { sed -n "s/^$1=//p" picked; }
+          source=$(value source)
+          echo "framework=${source#*+}" >> "$GITHUB_OUTPUT"
+          # The notes cover the commits since this channel's build before; the first build's,
+          # since the channel's last release numbered the old way (v* on Release, <channel>-v*).
+          previous=$(value previous)
+          if [ -z "$previous" ]; then
+            prefix=v
+            [ -n "$channel" ] && [ "$channel" != release ] && prefix="$channel-v"
+            previous=$(bash scripts/last-tag.sh "$prefix")
+          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
-          echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
-          echo "publish=$([ -n "$channel" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "Client $version (${channel:-not published})"
+          # A rerun of a build already published on this channel has nothing new to publish.
+          publish=false
+          [ -n "$channel" ] && [ -z "$(value have)" ] && publish=true
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "Client build $(value version) (${channel:-not published}, publish: $publish), from $source"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
@@ -92,7 +116,7 @@ jobs:
       - name: Write the patch notes
         run: |
           pip install --quiet anthropic
-          python scripts/release-notes.py "ROME VI game client" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
+          python scripts/release-notes.py "ROME VI game client" "build ${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v7
         with:
@@ -112,7 +136,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: bardaexe/romevi-server
-          ref: main
+          ref: ${{ needs.version.outputs.framework || 'main' }}
           path: romevi-server
           ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
       # rust-toolchain.toml pins each repository's toolchain; rustup installs it on first use.
@@ -129,8 +153,6 @@ jobs:
         if: github.ref != 'refs/heads/dev'
         working-directory: romevi-server
         run: cargo test --locked -p romevi-client -p romevi-script-plugin
-      - name: Set the version
-        run: sed -i '/^\[workspace.package\]/,/^\[/{s/^version = ".*"/version = "${{ needs.version.outputs.version }}"/}' Cargo.toml
       # dxc (for the replacement shaders) comes from the runner's Windows Kits.
       - name: Build the runtime
         run: cargo build --release -p larp --features romevi-required
@@ -163,7 +185,7 @@ jobs:
           cp crates/larp-gpu/d3d12ma/NOTICES.txt "$out/licenses/D3D12MA-NOTICES.txt"
           cp crates/larp-ultrawide/CREDITS.txt "$out/licenses/VI-Ultrawide-CREDITS.txt"
           {
-            echo "ROME VI game client ${{ needs.version.outputs.version }}"
+            echo "ROME VI game client build ${{ needs.version.outputs.version }}"
             echo "runtime: $GITHUB_SHA (on VODKA $VODKA_BASE)"
             echo "framework: $(git -C romevi-server rev-parse HEAD)"
             echo "runtimes: $RUNTIMES"
@@ -184,23 +206,4 @@ jobs:
         if: needs.version.outputs.publish == 'true'
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md
-
-  tag:
-    name: Tag the version
-    needs: [version, windows]
-    if: needs.version.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      # Through the API: a git push of the tag is refused when the commit changed a workflow
-      # (the run's token has no workflows permission). The version itself is safe either way:
-      # next-version.sh also counts the portal's newest release.
-      - name: Tag the commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.version.outputs.prefix }}${{ needs.version.outputs.version }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null \
-            || echo "::warning::Could not tag $GITHUB_SHA as $TAG; the next notes repeat these commits"
+        run: python scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"

@@ -31,12 +31,12 @@ offers the seam below.
 1. Import the new VODKA commit on a branch, without `launcher/`, its
    workflows, `scripts/build-release.ps1` and `scripts/publish-mirror.ps1`,
    and keep ROME VI's `.github/workflows/release.yml`, `packaging/`,
-   `scripts/next-version.sh`, `last-tag.sh`, `publish-to-portal.py`,
+   `scripts/next-build.py` (and its test), `last-tag.sh`, `publish-to-portal.py`,
    `release-notes.py`, `.gitattributes` and this file. Keep VODKA's LICENSE,
    CHANGELOG and README (as `docs/UPSTREAM-README.md`). Export with
    `git -c core.autocrlf=false archive` so the files stay LF.
    Fetching from a VODKA clone brings its `v*` tags: delete them, or the
-   version script counts them.
+   patch notes of a channel's first numbered build start from them.
 2. Carry each row of the seam. `git merge-file` against the previous base
    does the small files; for the input layer, find VODKA's F10 checks
    (`MENU_OPEN`, `f10_open`, `menu_open`, `ui_mode`) and give the framework's
