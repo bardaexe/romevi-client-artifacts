@@ -1,8 +1,10 @@
 name: Client release
 
-# Each push to main builds the game client and publishes it on the portal's Downloads page
-# (product "client") under the next client version: major.minor from Cargo.toml, the patch after
-# the last v* tag. The package is the runtime from this repository (ROME VI's port of VODKA,
+# Each push to a channel's branch builds the game client and publishes it on the portal's
+# Downloads page (product "client") on that channel: main is Release, and beta, alpha and dev are
+# their own channels (Dev is shown and served only to the developer role). The launcher installs
+# each channel's newest build from there. The version is major.minor from Cargo.toml and the
+# patch after the channel's last tag: v* on Release, <channel>-v* on the others. The package is the runtime from this repository (ROME VI's port of VODKA,
 # built with `romevi-required`: it starts only from the ROME VI launcher), the runtimes it loads
 # (scripts/get-runtimes.ps1: publisher downloads checked against pinned SHA-256 hashes and
 # signers) and the in-game framework (romevi_client.dll and its Lua runtime) built from
@@ -12,7 +14,7 @@ name: Client release
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta, alpha, dev]
   pull_request:
   workflow_dispatch:
 
@@ -20,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  # One release at a time on main, so two runs never take the same version.
+  # One release at a time per channel, so two runs never take the same version.
   group: client-release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -49,24 +51,39 @@ jobs:
     outputs:
       version: ${{ steps.pick.outputs.version }}
       publish: ${{ steps.pick.outputs.publish }}
+      channel: ${{ steps.pick.outputs.channel }}
+      prefix: ${{ steps.pick.outputs.prefix }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: pick
         run: |
+          # The channel this branch publishes to; anything else (a pull request) only builds.
+          case "${{ github.event_name }}:${{ github.ref }}" in
+            push:refs/heads/main | workflow_dispatch:refs/heads/main) channel=release ;;
+            push:refs/heads/beta | workflow_dispatch:refs/heads/beta) channel=beta ;;
+            push:refs/heads/alpha | workflow_dispatch:refs/heads/alpha) channel=alpha ;;
+            push:refs/heads/dev | workflow_dispatch:refs/heads/dev) channel=dev ;;
+            *) channel= ;;
+          esac
+          prefix=v
+          [ -n "$channel" ] && [ "$channel" != release ] && prefix="$channel-v"
           current=$(sed -n '/^\[workspace.package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml)
-          version=$(PORTAL_PRODUCT=client bash scripts/next-version.sh "$current" v)
+          version=$(PORTAL_PRODUCT=client PORTAL_CHANNEL="${channel:-release}" bash scripts/next-version.sh "$current" "$prefix")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "previous=$(bash scripts/last-tag.sh v)" >> "$GITHUB_OUTPUT"
-          echo "publish=${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}" >> "$GITHUB_OUTPUT"
-          echo "Client $version"
+          echo "previous=$(bash scripts/last-tag.sh "$prefix")" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "publish=$([ -n "$channel" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Client $version (${channel:-not published})"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       # GitHub's identity token for this run, traded for a short-lived Claude token by the SDK.
       - name: Sign in to Claude
-        if: steps.pick.outputs.publish == 'true' && env.ANTHROPIC_FEDERATION_RULE_ID != ''
+        # The federation rule allows main only: the other channels' notes are the commit list.
+        if: steps.pick.outputs.publish == 'true' && github.ref == 'refs/heads/main' && env.ANTHROPIC_FEDERATION_RULE_ID != ''
         run: |
           curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
@@ -164,7 +181,7 @@ jobs:
         if: needs.version.outputs.publish == 'true'
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python scripts/publish-to-portal.py client release windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md
+        run: python scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md
 
   tag:
     name: Tag the version
@@ -180,7 +197,7 @@ jobs:
       - name: Tag the commit
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: v${{ needs.version.outputs.version }}
+          TAG: ${{ needs.version.outputs.prefix }}${{ needs.version.outputs.version }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null \
             || echo "::warning::Could not tag $GITHUB_SHA as $TAG; the next notes repeat these commits"
