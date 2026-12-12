@@ -15,7 +15,9 @@ CNF larp base. The VODKA entries below are upstream's.
   resources, rendered by `framework/romevi-nui.exe`) are drawn over the game
   with alpha, after the title's own planes and under the layer's panels
   (`romevi_nui_v1`); while a page has the focus it has the keyboard, and
-  with a cursor the mouse and wheel.
+  with a cursor the mouse and wheel. Pages play sound and video: the package
+  has `framework/nui/` (the program with GStreamer's libraries, plugins and
+  licences), at the game's volume.
 - **Online saves and preferences:** each free-roam run gets fresh saves per
   server world; the game's settings and F10's persist apart from them.
   Story mode is gone: free-roam is the only mode.

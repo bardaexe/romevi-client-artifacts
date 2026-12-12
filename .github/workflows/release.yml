@@ -160,14 +160,30 @@ jobs:
         working-directory: romevi-server
         run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
       # The pages (NUI) of a server's resources run in a program of their own beside the game:
-      # romevi-nui.exe, the Servo engine (a long build the first time; cached after). A
-      # framework commit from before it existed has none, and the game runs without pages.
+      # romevi-nui.exe, the Servo engine (a long build the first time; cached after), with
+      # GStreamer for their sound and video: the framework's scripts/Get-GStreamer.ps1 downloads
+      # GStreamer's own packages, checks them against its pinned SHA-256 hashes, unpacks them
+      # into a folder (nothing installed) and gathers what the program loads into
+      # target/nui-runtime. A framework commit from before the NUI host has none, and the game
+      # runs without pages; one from before GStreamer builds it without sound and video.
+      - name: Cache GStreamer
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gstreamer
+          key: gstreamer-${{ hashFiles('romevi-server/scripts/Get-GStreamer.ps1') }}
       - name: Build the NUI host
         working-directory: romevi-server
+        shell: pwsh
         run: |
-          if [ -d crates/romevi-nui ]; then
-            cargo build --release --locked -p romevi-nui --features engine
-          fi
+          if (Test-Path crates/romevi-nui) {
+            if (Test-Path scripts/Get-GStreamer.ps1) {
+              ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer" -Runtime target/nui-runtime
+              cargo build --release --locked -p romevi-nui --features media
+            } else {
+              cargo build --release --locked -p romevi-nui --features engine
+            }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Fetch the runtimes
         shell: pwsh
         run: |
@@ -189,8 +205,13 @@ jobs:
           for r in $retired; do rm -f "$out/bin/shader-replace/$r".*; done
           cp romevi-server/target/release/romevi_client.dll "$out/framework/romevi-client.dll"
           cp romevi-server/target/release/romevi_script_plugin.dll "$out/framework/romevi-lua.dll"
+          # framework/nui: romevi-nui.exe with the GStreamer libraries, plugins and licences it loads.
           if [ -f romevi-server/target/release/romevi-nui.exe ]; then
-            cp romevi-server/target/release/romevi-nui.exe "$out/framework/romevi-nui.exe"
+            mkdir -p "$out/framework/nui"
+            if [ -d romevi-server/target/nui-runtime ]; then
+              cp -r romevi-server/target/nui-runtime/. "$out/framework/nui/"
+            fi
+            cp romevi-server/target/release/romevi-nui.exe "$out/framework/nui/romevi-nui.exe"
           fi
           cp LICENSE README.md CHANGELOG.md "$out/"
           cp crates/larp-gpu/d3d12ma/LICENSE.txt "$out/licenses/D3D12MA-LICENSE.txt"

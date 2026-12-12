@@ -68,8 +68,13 @@ and publishes it on the ROME VI portal's Downloads page:
   and checks against pinned SHA-256 hashes and signers: the Direct3D 12
   Agility SDK, DLSS, Streamline, FidelityFX, XeSS and SDL3;
 - `framework/romevi-client.dll`, `framework/romevi-lua.dll` and
-  `framework/romevi-nui.exe` (the browser engine, Servo, that draws the
-  pages of a server's resources over the game), built from romevi-server.
+  `framework/nui/` (`romevi-nui.exe`, the browser engine, Servo, that draws
+  the pages of a server's resources over the game, with the GStreamer
+  libraries and plugins that play their sound and video, and their
+  licences), built from romevi-server. GStreamer comes from its own
+  packages, checked against pinned SHA-256 hashes by romevi-server's
+  `scripts/Get-GStreamer.ps1`; only open codecs are shipped, and AAC sound
+  is decoded by Windows.
 
 VODKA's launcher and updater are not built or shipped, and nothing in the
 package contacts VODKA's update servers. The ROME VI launcher installs and
