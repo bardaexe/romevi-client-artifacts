@@ -42,6 +42,12 @@ Use Windows x64 with the Rust toolchain in `rust-toolchain.toml` (MSVC
 target), Visual Studio Build Tools with the C++ x64 workload, and the
 Windows SDK (its DXC compiles the replacement shaders).
 
+If rustup's default host is GNU (`rustup show` says `windows-gnu`), the pinned
+version resolves to its GNU build and linking fails (`undefined reference to
+IID_IUnknown` in D3D12MemAlloc). Use the MSVC build for this folder:
+`rustup override set 1.98.1-x86_64-pc-windows-msvc` (the version in
+`rust-toolchain.toml`). `scripts/package-local.ps1` always builds with MSVC.
+
 ```powershell
 cargo test --release --locked -p larp-hle -p larp-loader --lib
 cargo build --release --locked -p larp --features romevi-required

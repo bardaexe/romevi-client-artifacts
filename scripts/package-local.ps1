@@ -58,11 +58,24 @@ function Get-Release([string]$workspace) {
     Join-Path $target 'release'
 }
 
+# The workspace's pinned Rust (rust-toolchain.toml), always for MSVC as on CI: on a PC whose
+# default host is GNU (MinGW), rustup would pick the GNU build of that version, which cannot link
+# the game client (D3D12MemAlloc: undefined reference to IID_IUnknown).
+function Get-Toolchain([string]$workspace) {
+    $file = Join-Path $workspace 'rust-toolchain.toml'
+    $channel = if (Test-Path $file) { [regex]::Match((Get-Content -Raw $file), 'channel\s*=\s*"([^"]+)"').Groups[1].Value }
+    if (-not $channel) { $channel = 'stable' }
+    "$channel-x86_64-pc-windows-msvc"
+}
+
 function Invoke-Cargo([string]$where, [string[]]$arguments) {
+    $toolchain = Get-Toolchain $where
     Push-Location $where
     try {
-        & cargo @arguments
-        if ($LASTEXITCODE -ne 0) { throw "cargo $($arguments -join ' ') failed in $where" }
+        & cargo "+$toolchain" @arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "cargo $($arguments -join ' ') failed in $where (Rust $toolchain; install it with: rustup toolchain install $toolchain)"
+        }
     } finally { Pop-Location }
 }
 
