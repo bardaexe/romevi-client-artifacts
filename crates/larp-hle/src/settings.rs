@@ -1,7 +1,12 @@
 //! The layer's settings for the title (`larp_game::settings`): the
 //! settings file beside the saves, the values it gives put into the
-//! title's settings blocks at the title's own points, and the menu over
-//! the game that changes them (F10, [`input`]).
+//! title's settings blocks at the title's own points, and what changes
+//! them while the title runs: the launcher, which writes the file
+//! (watched, [`watch`]; applied at the next poll of the input, [`poll`]),
+//! F7 ([`input_with_keys`]), and, in a build with the `layer-menu`
+//! feature, the menu over the game (F10). After each change the run
+//! writes what it now puts in beside the file (`settings.status.json`,
+//! [`status_text`]).
 //!
 //! How a value reaches the title: at the entry of every
 //! `frame_settings_mgr_apply` ([`applying`]), the block the title is about
@@ -23,7 +28,9 @@
 //! the menu (`larp_game::settings::Setting::at_launch`).
 
 mod file;
+#[cfg(feature = "layer-menu")]
 mod menu;
+mod watch;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -32,10 +39,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use larp_game::hooks::SettingsManager;
 use larp_game::settings::{BLOCK_SIZE, Kind, SETTINGS, ScreenEffect, Setting, Target, When, size, size_of};
 
+#[cfg(feature = "layer-menu")]
 pub use menu::{
     BACK, CONFIRM, DOWN, FIRST_PERSON, LEFT, NEXT_PAGE, PREV_PAGE, RIGHT, TOGGLE, UP, input,
     input_with_keys,
 };
+
+/// F7 switches the `first_person` option (as a bit of what is held).
+#[cfg(not(feature = "layer-menu"))]
+pub const FIRST_PERSON: u32 = 0x200;
 
 /// An option's value: one of its choices, or `None`, the title's own (the
 /// layer's, for one of the layer's options).
@@ -112,13 +124,38 @@ struct State {
     path: PathBuf,
     file: file::File,
     opts: Vec<Opt>,
+    /// The file's text this run applied or wrote last: the watch gives
+    /// none that equals it ([`is_applied`]).
+    applied_text: String,
+    #[cfg(feature = "layer-menu")]
     menu: menu::Menu,
+    /// What was held at the last poll (F7).
+    #[cfg(not(feature = "layer-menu"))]
+    held: u32,
     /// The title's settings manager as the hooks found it, and whether its
     /// update is hooked (changes at once).
     manager: Option<&'static SettingsManager>,
     live: bool,
     /// The title's first apply was seen.
     applied: bool,
+}
+
+impl State {
+    fn new(path: PathBuf, text: &str, opts: Vec<Opt>) -> State {
+        State {
+            path,
+            file: file::File::parse(text),
+            opts,
+            applied_text: text.to_owned(),
+            #[cfg(feature = "layer-menu")]
+            menu: menu::Menu::default(),
+            #[cfg(not(feature = "layer-menu"))]
+            held: 0,
+            manager: None,
+            live: false,
+            applied: false,
+        }
+    }
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -316,6 +353,266 @@ fn save(path: &Path, text: &str) -> std::io::Result<()> {
     std::fs::rename(&new, path)
 }
 
+/// How a change takes effect, for the log.
+fn said(when: When, in_block: bool) -> String {
+    match when {
+        When::Now if !in_block => "at once, by the layer".to_owned(),
+        When::Reset if !in_block => "at the title's frame reset, which the layer asks for".to_owned(),
+        When::Now => "at once".to_owned(),
+        When::Reset => "at once, by the title's frame reset".to_owned(),
+        When::Start(why) => format!("at the next start ({why})"),
+    }
+}
+
+/// The file's value of option `o` becomes `to` in this run, without
+/// writing the file: given to the layer or queued for the title's settings
+/// manager when it takes effect while the title runs, else kept for the
+/// next start. Says when it takes effect.
+fn apply(s: &mut State, o: usize, to: Pick) -> When {
+    let live = s.live;
+    let opt = &mut s.opts[o];
+    let def = opt.def;
+    opt.wanted = to;
+    let when = opt.when(live);
+    match when {
+        When::Now | When::Reset if !def.target.in_block() => {
+            opt.running = to;
+            ours(def.target, to.map(|i| def.choices[i].value));
+        }
+        When::Now | When::Reset => {
+            opt.queued = Some(to);
+            QUEUED.store(true, Ordering::Release);
+        }
+        When::Start(_) => {}
+    }
+    watch::status_changed();
+    when
+}
+
+/// The file's value of option `o` becomes `to`: written to the file at
+/// once, and given to the title at once or at the next start. A change of
+/// the file the watch has not given yet is taken first, so that this write
+/// does not undo it.
+fn change(s: &mut State, o: usize, to: Pick) {
+    take_from_disk(s);
+    let opt = &s.opts[o];
+    if opt.wanted == to {
+        return;
+    }
+    let (was, def) = (opt.text(opt.wanted), opt.def);
+    let text = to.map_or("default", |i| def.choices[i].text);
+    s.file.set(def.key, text, def.page);
+    let text = s.file.text();
+    let saved = match save(&s.path, &text) {
+        Ok(()) => {
+            s.applied_text = text;
+            format!("written to {}", s.path.display())
+        }
+        Err(e) => format!("not written to {} ({e})", s.path.display()),
+    };
+    let when = apply(s, o, to);
+    println!(
+        "settings       in the game: {} {} -> {}, {}; {saved}",
+        def.key,
+        was,
+        s.opts[o].text(to),
+        said(when, def.target.in_block())
+    );
+}
+
+/// Whether `text` is the file's text this run applied or wrote last (also
+/// before the settings are loaded: nothing to apply then).
+fn is_applied(text: &str) -> bool {
+    state().as_ref().is_none_or(|s| s.applied_text == text)
+}
+
+/// The settings file's new `text`, written while the title runs (by the
+/// launcher): each option it changes is applied as a change made in the
+/// game would be ([`apply`]). A key left out is at default; an unknown key
+/// or a value its option does not take is reported in the log and changes
+/// nothing (the option keeps its value). An option a variable of the
+/// environment fixes keeps the variable's value.
+fn reload(s: &mut State, text: &str) {
+    let file = file::File::parse(text);
+    for line in file.strays() {
+        tracing::warn!("settings: {} line {line}: not a `key = value` line, ignored", s.path.display());
+    }
+    // Each option's value in the new text: a key's last line counts, as at the start.
+    let mut picks: Vec<Pick> = vec![None; s.opts.len()];
+    for e in file.entries() {
+        let Some(i) = s.opts.iter().position(|o| o.def.key == e.key) else {
+            tracing::warn!("settings: {} line {}: unknown key `{}`, ignored", s.path.display(), e.line, e.key);
+            continue;
+        };
+        if s.opts[i].def.at_launch() {
+            continue;
+        }
+        picks[i] = match parse(s.opts[i].def, e.value) {
+            Some(pick) => pick,
+            None => {
+                tracing::warn!(
+                    "settings: {} line {}: `{}` is not a value of {} ({}), the option keeps {}",
+                    s.path.display(),
+                    e.line,
+                    e.value,
+                    e.key,
+                    file::values(s.opts[i].def),
+                    s.opts[i].text(s.opts[i].wanted)
+                );
+                s.opts[i].wanted
+            }
+        };
+    }
+    let mut changed = Vec::new();
+    for (o, to) in picks.into_iter().enumerate() {
+        let opt = &mut s.opts[o];
+        if opt.def.at_launch() || opt.wanted == to {
+            continue;
+        }
+        let (def, was) = (opt.def, opt.text(opt.wanted));
+        if let (Some(var), Some((fixed, _))) = (def.env, &opt.env) {
+            opt.wanted = to;
+            changed.push(format!(
+                "{} {was} -> {}, not used ({var}={fixed} in the environment wins)",
+                def.key,
+                opt.text(to)
+            ));
+            continue;
+        }
+        let when = apply(s, o, to);
+        changed.push(format!(
+            "{} {was} -> {}, {}",
+            def.key,
+            s.opts[o].text(to),
+            said(when, def.target.in_block())
+        ));
+    }
+    s.file = file;
+    s.applied_text = text.to_owned();
+    watch::status_changed();
+    println!(
+        "settings       {} changed while the title runs: {}",
+        s.path.display(),
+        if changed.is_empty() {
+            "no option's value".to_owned()
+        } else {
+            changed.join("; ")
+        }
+    );
+}
+
+/// The file as it is on disk now, applied if it is not the text this run
+/// applied or wrote last (for a write of the run's own, which would
+/// otherwise go over a change the watch has not given yet).
+fn take_from_disk(s: &mut State) {
+    let _ = watch::take();
+    if let Some(text) = watch::read(&s.path)
+        && text != s.applied_text
+    {
+        reload(s, &text);
+    }
+}
+
+/// At every poll of the input: a change of the settings file the watch
+/// found is applied, on the thread that also takes F7.
+pub fn poll() {
+    let Some(text) = watch::take() else { return };
+    let mut guard = state();
+    if let Some(s) = guard.as_mut()
+        && s.applied_text != text
+    {
+        reload(s, &text);
+    }
+}
+
+/// F7: the `first_person` option switched.
+fn first_person_key(s: &mut State) {
+    if let Some(o) = s.opts.iter().position(|o| o.def.target == Target::FirstPerson) {
+        change(s, o, Some(usize::from(!crate::firstperson::on())));
+    }
+}
+
+/// The settings' share of a poll of the input: `held` actions (F7 is
+/// [`FIRST_PERSON`]). The title is never kept from the input here: the
+/// menu over the game is not in this build (the `layer-menu` feature).
+#[cfg(not(feature = "layer-menu"))]
+pub fn input_with_keys(held: u32, _anything: bool, _raw_vks: &[u8]) -> bool {
+    let mut guard = state();
+    let Some(s) = guard.as_mut() else {
+        return false;
+    };
+    let pressed = held & !s.held;
+    s.held = held;
+    if pressed & FIRST_PERSON != 0 {
+        first_person_key(s);
+    }
+    false
+}
+
+/// A JSON string.
+fn json(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// The status file's body (without its `format`, `pid` and `rev`, which
+/// the watch adds): whether the title's settings manager is hooked for
+/// changes while it runs (`live`), and for each option of the file what
+/// the file asks (`wanted`), what this run puts in (`running`), when a
+/// change takes effect (`when`: `now`, `reset` or `start`, with the
+/// `reason` for `start`), the layer's own `status` line where it has one,
+/// the title's own value (`title`) once read, and the variable of the
+/// environment that fixes it (`fixed`). `None` before the settings are
+/// loaded.
+fn status_text() -> Option<String> {
+    let guard = state();
+    let s = guard.as_ref()?;
+    let mut out = format!("\"live\":{},\"options\":{{", s.live);
+    let mut first = true;
+    for o in s.opts.iter().filter(|o| !o.def.at_launch()) {
+        if !first {
+            out.push(',');
+        }
+        first = false;
+        let running = o.running.map_or("default", |i| o.def.choices[i].text);
+        let wanted = o.wanted.map_or("default", |i| o.def.choices[i].text);
+        out.push_str(&format!(
+            "{}:{{\"wanted\":{},\"running\":{}",
+            json(o.def.key),
+            json(wanted),
+            json(running)
+        ));
+        match o.when(s.live) {
+            When::Now => out.push_str(",\"when\":\"now\""),
+            When::Reset => out.push_str(",\"when\":\"reset\""),
+            When::Start(why) => out.push_str(&format!(",\"when\":\"start\",\"reason\":{}", json(why))),
+        }
+        let status = ours_status(o.def.target);
+        if !status.is_empty() {
+            out.push_str(&format!(",\"status\":{}", json(&status)));
+        }
+        if let Some(v) = o.title {
+            out.push_str(&format!(",\"title\":{}", json(&o.number(v))));
+        }
+        if let (Some(var), Some(_)) = (o.def.env, &o.env) {
+            out.push_str(&format!(",\"fixed\":{}", json(var)));
+        }
+        out.push('}');
+    }
+    out.push('}');
+    Some(out)
+}
+
 /// Reads the settings file at `path`, writing it with its defaults first
 /// if there is none, and says in the log what it changes. Call before the
 /// title runs.
@@ -440,15 +737,8 @@ pub fn load(path: PathBuf) {
         };
         println!("resolution     the title's output size this run: {given}");
     }
-    *state() = Some(State {
-        path,
-        file,
-        opts,
-        menu: menu::Menu::default(),
-        manager: None,
-        live: false,
-        applied: false,
-    });
+    watch::start(path.clone());
+    *state() = Some(State::new(path, &text, opts));
 }
 
 /// The output size this run asks for (the environment's); `None` where the
@@ -480,6 +770,7 @@ pub fn hooked(manager: &'static SettingsManager, live: bool) {
         s.manager = Some(manager);
         s.live = live;
     }
+    watch::status_changed();
     #[cfg(feature = "diagnostics")]
     if live {
         let _ = count::TABLE.set(manager);
@@ -793,6 +1084,7 @@ pub unsafe fn applying(block: *mut u8) {
     // SAFETY: the caller's block, writable.
     unsafe { ui_layout(block, first) };
     if first {
+        watch::status_changed();
         println!(
             "settings       the title's first settings apply: {}",
             if ours.is_empty() {
@@ -1054,6 +1346,7 @@ pub unsafe fn asking(manager: usize) {
     if given.is_empty() {
         return;
     }
+    watch::status_changed();
     if let Some(fps) = live_frame_rate {
         larp_gpu::frame::apply_live_fps(fps);
     }
@@ -1175,22 +1468,159 @@ mod tests {
         assert_eq!(listed_within(800, 600), (1280, 720));
     }
 
+    /// Tests that use the layer's shared state (the settings, Ray Reconstruction's ask, the
+    /// queue for the title's settings manager) one at a time.
+    static SERIAL: Mutex<()> = Mutex::new(());
+
+    fn serial() -> std::sync::MutexGuard<'static, ()> {
+        SERIAL.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn opt(key: &str) -> Opt {
+        let def = SETTINGS.iter().find(|s| s.key == key).unwrap();
+        Opt { def, wanted: None, running: None, queued: None, title: None, env: None }
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("larp-settings-{name}-{}.ini", std::process::id()))
+    }
+
+    fn pick(s: &State, key: &str, value: &str) -> Pick {
+        let o = s.opts.iter().find(|o| o.def.key == key).unwrap();
+        parse(o.def, value).unwrap()
+    }
+
+    fn get<'a>(s: &'a State, key: &str) -> &'a Opt {
+        s.opts.iter().find(|o| o.def.key == key).unwrap()
+    }
+
+    #[test]
+    fn a_reload_applies_the_layers_option_and_queues_the_titles() {
+        let _serial = serial();
+        let text = "[picture]\nray_reconstruction = off\ngamma = default\nhdr = off\n";
+        let mut s = State::new(temp("reload"), text, vec![opt("ray_reconstruction"), opt("gamma"), opt("hdr")]);
+        s.live = true;
+        larp_gpu::rr::ask(Some(false));
+        QUEUED.store(false, Ordering::Release);
+
+        reload(&mut s, "[picture]\nray_reconstruction = on\ngamma = 20\nhdr = on\n");
+        // The layer's own option: at once.
+        assert!(larp_gpu::rr::asked());
+        assert_eq!(get(&s, "ray_reconstruction").running, pick(&s, "ray_reconstruction", "on"));
+        // The title's: queued for its settings manager's next update.
+        let gamma = pick(&s, "gamma", "20");
+        assert_eq!(get(&s, "gamma").wanted, gamma);
+        assert_eq!(get(&s, "gamma").queued, Some(gamma));
+        assert!(QUEUED.load(Ordering::Acquire));
+        // At the next start: the file's value is kept, the run's stays.
+        assert_eq!(get(&s, "hdr").wanted, pick(&s, "hdr", "on"));
+        assert_eq!(get(&s, "hdr").running, None);
+        assert!(is_applied_in(&s, "[picture]\nray_reconstruction = on\ngamma = 20\nhdr = on\n"));
+
+        // A key left out goes back to default.
+        reload(&mut s, "[picture]\ngamma = 20\nhdr = on\n");
+        assert!(!larp_gpu::rr::asked());
+        assert_eq!(get(&s, "ray_reconstruction").wanted, None);
+
+        larp_gpu::rr::ask(None);
+        QUEUED.store(false, Ordering::Release);
+    }
+
+    fn is_applied_in(s: &State, text: &str) -> bool {
+        s.applied_text == text
+    }
+
+    #[test]
+    fn a_value_the_option_does_not_take_keeps_the_old_one() {
+        let _serial = serial();
+        let mut s = State::new(temp("invalid"), "[picture]\nreflex = boost\n", vec![opt("reflex"), opt("gamma")]);
+        s.opts[0].wanted = pick(&s, "reflex", "boost");
+        reload(&mut s, "[picture]\nreflex = fastest\ngamma = 99\nno_such_key = 1\n");
+        assert_eq!(get(&s, "reflex").wanted, pick(&s, "reflex", "boost"));
+        assert_eq!(get(&s, "gamma").wanted, None);
+        assert_eq!(get(&s, "gamma").queued, None);
+    }
+
+    #[test]
+    fn a_variable_of_the_environment_still_wins() {
+        let _serial = serial();
+        let mut s = State::new(temp("env"), "[picture]\n", vec![opt("ray_reconstruction")]);
+        s.opts[0].env = Some(("1".to_owned(), 1.0));
+        larp_gpu::rr::ask(Some(true));
+        reload(&mut s, "[picture]\nray_reconstruction = off\n");
+        assert_eq!(get(&s, "ray_reconstruction").wanted, pick(&s, "ray_reconstruction", "off"));
+        assert!(larp_gpu::rr::asked(), "not given: the variable fixes it");
+        larp_gpu::rr::ask(None);
+    }
+
+    #[test]
+    fn f7_after_a_reload_keeps_the_launchers_edit() {
+        let _serial = serial();
+        let path = temp("f7");
+        let start = "[picture]\n; Gamma.\ngamma = default\nfirst_person = default\n";
+        std::fs::write(&path, start).unwrap();
+        let mut s = State::new(path.clone(), start, vec![opt("gamma"), opt("first_person")]);
+        s.live = true;
+        let launcher = "[picture]\n; Gamma.\ngamma = 20\nfirst_person = default\n";
+        std::fs::write(&path, launcher).unwrap();
+        reload(&mut s, launcher);
+        first_person_key(&mut s);
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("gamma = 20\n"), "{saved}");
+        assert!(saved.contains("; Gamma.\n"), "{saved}");
+        assert!(saved.contains("first_person = on\n") || saved.contains("first_person = off\n"), "{saved}");
+        assert!(is_applied_in(&s, &saved));
+
+        // A launcher edit the watch has not given yet is taken before the run's own write.
+        let launcher = saved.replace("gamma = 20", "gamma = 25");
+        std::fs::write(&path, &launcher).unwrap();
+        first_person_key(&mut s);
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("gamma = 25\n"), "{saved}");
+        assert_eq!(get(&s, "gamma").wanted, pick(&s, "gamma", "25"));
+
+        crate::firstperson::set(false);
+        QUEUED.store(false, Ordering::Release);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn the_status_says_what_runs_and_when_a_change_takes_effect() {
+        let _serial = serial();
+        let mut s = State::new(temp("status"), "", vec![opt("gamma"), opt("hdr"), opt("resolution")]);
+        s.live = true;
+        s.opts[0].title = Some(15.0);
+        s.opts[0].running = pick(&s, "gamma", "20");
+        s.opts[0].wanted = pick(&s, "gamma", "20");
+        let before = state().take();
+        *state() = Some(s);
+        let body = status_text().unwrap();
+        *state() = before;
+        assert!(body.starts_with("\"live\":true,\"options\":{"), "{body}");
+        assert!(
+            body.contains("\"gamma\":{\"wanted\":\"20\",\"running\":\"20\",\"when\":\"now\",\"title\":\"15\"}"),
+            "{body}"
+        );
+        assert!(body.contains("\"hdr\":{\"wanted\":\"default\",\"running\":\"default\",\"when\":\"start\",\"reason\":"), "{body}");
+        assert!(!body.contains("resolution"), "given at the launch alone: {body}");
+        assert_eq!(json("a\"b\\c\n"), "\"a\\\"b\\\\c\\u000a\"");
+    }
+
+    #[cfg(feature = "layer-menu")]
     #[test]
     fn ray_reconstruction_changes_live_and_saves_from_picture_menu() {
+        let _serial = serial();
         let def = SETTINGS.iter().find(|setting| setting.target == Target::RayReconstruction).unwrap();
         let path = std::env::temp_dir().join(format!("larp-rr-menu-{}.ini", std::process::id()));
         let contents = "[picture]\nray_reconstruction = off\n";
+        std::fs::write(&path, contents).unwrap();
         let off = parse(def, "off").unwrap();
         let on = parse(def, "on").unwrap();
-        *state() = Some(State {
-            path: path.clone(),
-            file: file::File::parse(contents),
-            opts: vec![Opt { def, wanted: off, running: off, queued: None, title: None, env: None }],
-            menu: menu::Menu::default(),
-            manager: None,
-            live: false,
-            applied: false,
-        });
+        *state() = Some(State::new(
+            path.clone(),
+            contents,
+            vec![Opt { def, wanted: off, running: off, queued: None, title: None, env: None }],
+        ));
         ours(def.target, Some(0.0));
 
         let press = |action| {

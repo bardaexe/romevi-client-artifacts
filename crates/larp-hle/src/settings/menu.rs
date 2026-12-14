@@ -4,6 +4,10 @@
 //! gives the buttons held at each of its polls). While it is open, and
 //! until everything is let go after it closes, the title is given no pad
 //! or keyboard input. Drawn by `larp_gpu::overlay`.
+//!
+//! Built only with the `layer-menu` feature: ROME VI's builds leave it out
+//! (the launcher changes the settings); kept so the fork stays close to
+//! VODKA's.
 
 use std::time::{Duration, Instant};
 
@@ -13,7 +17,7 @@ use larp_gpu::overlay::{self, Band, Panel, Row, Span, Tone};
 use crate::modules::gameinput::mnk;
 use crate::vehicle::AutoCenterMode;
 
-use super::{Pick, QUEUED, State, file, save, state};
+use super::{Pick, State, change, file, state};
 
 /// The menu's actions, as bits of what is held.
 pub const UP: u32 = 1;
@@ -248,10 +252,8 @@ pub fn input_with_keys(held: u32, anything: bool, raw_vks: &[u8]) -> bool {
 
     let pressed = held & !s.menu.held;
     s.menu.held = held;
-    if pressed & FIRST_PERSON != 0
-        && let Some(o) = s.opts.iter().position(|o| o.def.target == Target::FirstPerson)
-    {
-        change(s, o, Some(usize::from(!crate::firstperson::on())));
+    if pressed & FIRST_PERSON != 0 {
+        super::first_person_key(s);
         if s.menu.open {
             show(s);
         }
@@ -577,44 +579,6 @@ fn act_on(s: &mut State, act: u32) {
     } else if at >= *top + VISIBLE {
         *top = at + 1 - VISIBLE;
     }
-}
-
-/// The file's value of option `o` becomes `to`: written to the file at
-/// once, and given to the title at once or at the next start.
-fn change(s: &mut State, o: usize, to: Pick) {
-    let opt = &mut s.opts[o];
-    if opt.wanted == to {
-        return;
-    }
-    let (was, def) = (opt.text(opt.wanted), opt.def);
-    opt.wanted = to;
-    let text = to.map_or("default", |i| def.choices[i].text);
-    s.file.set(def.key, text, def.page);
-    let saved = match save(&s.path, &s.file.text()) {
-        Ok(()) => format!("written to {}", s.path.display()),
-        Err(e) => format!("not written to {} ({e})", s.path.display()),
-    };
-    let opt = &mut s.opts[o];
-    let when = match opt.when(s.live) {
-        w @ (When::Now | When::Reset) if !def.target.in_block() => {
-            opt.running = to;
-            super::ours(def.target, to.map(|i| def.choices[i].value));
-            if w == When::Now { "at once, by the layer" } else { "at the title's frame reset, which the layer asks for" }
-                .to_owned()
-        }
-        w @ (When::Now | When::Reset) => {
-            opt.queued = Some(to);
-            QUEUED.store(true, std::sync::atomic::Ordering::Release);
-            if w == When::Now { "at once" } else { "at once, by the title's frame reset" }.to_owned()
-        }
-        When::Start(why) => format!("at the next start ({why})"),
-    };
-    println!(
-        "settings       menu: {} {} -> {}, {when}; {saved}",
-        def.key,
-        was,
-        opt.text(to)
-    );
 }
 
 fn wrap(text: &str, width: usize) -> Vec<String> {

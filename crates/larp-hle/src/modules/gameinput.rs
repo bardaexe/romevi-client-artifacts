@@ -851,6 +851,8 @@ impl Hub {
         if let Some(ps) = hid_ps_pad {
             host_pad = with_keys(host_pad, &ps);
         }
+        // A change of the settings file (the launcher's), on the thread that takes F7.
+        crate::settings::poll();
         let (pad, keys) = held_at_menu(menu_input(host_pad, perf_key(keys)));
         let events = self.state().poll(&self.devices, pad, keys);
         stats::polled();

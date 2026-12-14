@@ -25,6 +25,14 @@ CNF larp base. The VODKA entries below are upstream's.
 - **Online saves and preferences:** each free-roam run gets fresh saves per
   server world; the game's settings and F10's persist apart from them.
   Story mode is gone: free-roam is the only mode.
+- **Settings while the game runs:** the runtime watches
+  `preferences\7952987A\settings.ini` (every 300 ms; a change is taken
+  after two equal reads, so a file being written waits) and applies what the
+  launcher writes there the way a change made in the game is applied: at
+  once, by the title's frame reset, or at the next start. After each change
+  it writes `settings.status.json` beside it: for each option the file's
+  value, the value this run puts in, when a change takes effect and why,
+  the layer's status line and the title's own value.
 - **Launcher required:** the `romevi-required` build starts only from the
   ROME VI launcher.
 - **Off online:** third-party `mods\` DLLs and ASIs, the weather schedule
