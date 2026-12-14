@@ -123,9 +123,66 @@ jobs:
           name: client-notes
           path: notes.md
 
+  # A build promoted to Alpha, Beta or Release (the same commit, number and framework as the
+  # channel's before) is not built again: the package an earlier run of this commit made is
+  # taken from that run (GitHub keeps a run's files 90 days), checked by its VERSION.txt (the
+  # build number, this commit and the framework commit), and published as it is. When no
+  # earlier run has it, the Windows job builds it as usual.
+  reuse:
+    name: Reuse the promoted build
+    needs: version
+    if: needs.version.outputs.publish == 'true' && needs.version.outputs.channel != 'dev'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reused: ${{ steps.find.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          FRAMEWORK: ${{ needs.version.outputs.framework }}
+        run: |
+          reused=false
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow release.yml --commit "$GITHUB_SHA" --status success --limit 20 --json databaseId --jq '.[].databaseId'); do
+            rm -rf earlier && mkdir earlier
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n romevi-client-windows -D earlier 2>/dev/null || continue
+            info=$(unzip -p earlier/romevi-client-windows.zip VERSION.txt 2>/dev/null | tr -d '\r') || continue
+            if grep -qx "ROME VI game client build $VERSION" <<<"$info" \
+              && grep -q "^runtime: $GITHUB_SHA " <<<"$info" \
+              && grep -qx "framework: $FRAMEWORK" <<<"$info"; then
+              mv earlier/romevi-client-windows.zip .
+              echo "Build $VERSION is run $id's package: published again, not rebuilt."
+              reused=true
+              break
+            fi
+          done
+          [ "$reused" = true ] || echo "No earlier run of this commit has build $VERSION's package: the Windows job builds it."
+          echo "reused=$reused" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: steps.find.outputs.reused == 'true'
+        with:
+          name: romevi-client-windows
+          path: romevi-client-windows.zip
+          if-no-files-found: error
+      - uses: actions/download-artifact@v8
+        if: steps.find.outputs.reused == 'true'
+        with:
+          name: client-notes
+      - name: Publish on the portal
+        if: steps.find.outputs.reused == 'true'
+        env:
+          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
+        run: python3 scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"
+
   windows:
     name: Windows client
-    needs: version
+    needs: [version, reuse]
+    # Skipped when the reuse job published the promoted build.
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.reused != 'true' }}
     runs-on: windows-latest
     defaults:
       run:
@@ -139,24 +196,50 @@ jobs:
           ref: ${{ needs.version.outputs.framework || 'main' }}
           path: romevi-server
           ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
+      - name: Read the framework's commit
+        id: framework
+        run: echo "commit=$(git -C romevi-server rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # rust-toolchain.toml pins each repository's toolchain; rustup installs it on first use.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
             .
             romevi-server
-      # The dev channel skips the tests to ship faster; Release, beta, alpha and pull requests run them.
+      # The built runtime, the framework and the NUI host are each kept by what they are built
+      # from, so a run that changes only one of them builds only that one: a framework-only
+      # rebuild skips the runtime's compile, and the NUI host (Servo, a long build) is built only
+      # when it or the session crate it uses changes.
+      - name: Cache the runtime
+        id: runtime
+        uses: actions/cache@v4
+        with:
+          path: |
+            target/release/vodka.exe
+            target/shader-replace
+          key: runtime-romevi-required-${{ hashFiles('apps/**', 'crates/**', 'shaders/**', 'third-party/**', '.cargo/**', '.larp-root', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Cache the framework
+        id: framework-build
+        uses: actions/cache@v4
+        with:
+          path: |
+            romevi-server/target/release/romevi_client.dll
+            romevi-server/target/release/romevi_script_plugin.dll
+          key: framework-${{ steps.framework.outputs.commit }}
+      # The dev channel skips the tests to ship faster; Release, beta, alpha and pull requests run
+      # them. Code a cache brought back was tested when it was built.
       - name: Test the runtime host
-        if: github.ref != 'refs/heads/dev'
+        if: github.ref != 'refs/heads/dev' && steps.runtime.outputs.cache-hit != 'true'
         run: cargo test --release --locked -p larp-hle -p larp-loader --lib
       - name: Test the framework
-        if: github.ref != 'refs/heads/dev'
+        if: github.ref != 'refs/heads/dev' && steps.framework-build.outputs.cache-hit != 'true'
         working-directory: romevi-server
         run: cargo test --locked -p romevi-client -p romevi-script-plugin
       # dxc (for the replacement shaders) comes from the runner's Windows Kits.
       - name: Build the runtime
+        if: steps.runtime.outputs.cache-hit != 'true'
         run: cargo build --release -p larp --features romevi-required
       - name: Build the framework
+        if: steps.framework-build.outputs.cache-hit != 'true'
         working-directory: romevi-server
         run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
       # The pages (NUI) of a server's resources run in a program of their own beside the game:
@@ -166,12 +249,22 @@ jobs:
       # into a folder (nothing installed) and gathers what the program loads into
       # target/nui-runtime. A framework commit from before the NUI host has none, and the game
       # runs without pages; one from before GStreamer builds it without sound and video.
+      - name: Cache the NUI host
+        id: nui
+        uses: actions/cache@v4
+        with:
+          path: |
+            romevi-server/target/release/romevi-nui.exe
+            romevi-server/target/nui-runtime
+          key: nui-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}
       - name: Cache GStreamer
+        if: steps.nui.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/gstreamer
           key: gstreamer-${{ hashFiles('romevi-server/scripts/Get-GStreamer.ps1') }}
       - name: Build the NUI host
+        if: steps.nui.outputs.cache-hit != 'true'
         working-directory: romevi-server
         shell: pwsh
         run: |
