@@ -7,7 +7,8 @@ your own build). The launcher plays the package where it is: build again, press 
 .DESCRIPTION
 The package (default: package\ in this repository) holds what a channel build's ZIP holds:
 bin\larp-multiplayer.exe (this repository's runtime, built with romevi-required), bin\launch.ps1,
-bin\shader-replace, the runtimes from get-runtimes.ps1 (downloaded the first time only), and
+bin\prepare-shaders.ps1, bin\features.json, bin\runtimes.json, bin\shader-replace, the runtimes
+from get-runtimes.ps1 (downloaded the first time only), and
 framework\romevi-client.dll, framework\romevi-lua.dll and framework\nui\ (romevi-nui.exe, the
 browser engine that draws the pages of a server's resources, NUI, with the GStreamer libraries
 and plugins that play their sound and video) from a romevi-server checkout. GStreamer comes
@@ -55,6 +56,8 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 # The same runtimes as the release (RUNTIMES in .github/workflows/release.yml).
 $components = 'D3D12', 'DLSS', 'Streamline', 'FSR', 'XeSS', 'SDL3'
+# Listed as optional installs in bin\runtimes.json (OPTIONAL_RUNTIMES in release.yml).
+$optional = 'DLSSRR'
 
 if (-not $Server) {
     $Server = @((Join-Path $repo '..\romevi-server'), (Join-Path $repo 'romevi-server')) |
@@ -124,7 +127,10 @@ $Out = (Resolve-Path $Out).Path
 if (-not $SkipGame) {
     # apps/larp's program is vodka.exe; the launcher starts larp-multiplayer.exe.
     Copy-Item (Join-Path (Get-Release $repo) 'vodka.exe') (Join-Path $bin 'larp-multiplayer.exe') -Force
-    Copy-Item (Join-Path $repo 'packaging\bin\launch.ps1') $bin -Force
+    Copy-Item (Join-Path $repo 'packaging\bin\launch.ps1'), (Join-Path $repo 'packaging\bin\prepare-shaders.ps1') $bin -Force
+    # What the package offers the launcher (launch.ps1 writes it, with Windows PowerShell as the launcher runs it).
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $bin 'launch.ps1') -WriteFeatures (Join-Path $bin 'features.json')
+    if ($LASTEXITCODE -ne 0) { throw 'launch.ps1 -WriteFeatures failed' }
     # build.rs compiles the replacement shaders below the checkout, not CARGO_TARGET_DIR.
     $shaders = Join-Path $repo 'target\shader-replace'
     if (-not (Test-Path $shaders)) { throw 'No replacement shaders were built (target\shader-replace).' }
@@ -158,6 +164,7 @@ if ($Runtimes -or -not (Test-Path (Join-Path $bin 'dlss'))) {
     Write-Host 'Fetching the runtimes...'
     & (Join-Path $PSScriptRoot 'get-runtimes.ps1') -Destination $bin -Components $components
 }
+& (Join-Path $PSScriptRoot 'get-runtimes.ps1') -Manifest (Join-Path $bin 'runtimes.json') -Components $components -Optional $optional
 
 foreach ($file in 'bin\larp-multiplayer.exe', 'bin\launch.ps1', 'framework\romevi-client.dll') {
     if (-not (Test-Path (Join-Path $Out $file))) { throw "The package has no $file yet: run once without -Skip switches." }

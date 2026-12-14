@@ -141,8 +141,13 @@ pub(super) fn when(when: When) -> String {
     }
 }
 
+/// Options a new file sets: the frame-rate cap at 60 frames a second, which
+/// ROME VI's launch used to fix for the whole run before the cap moved into
+/// this file (where it changes while the title runs).
+const STARTING: &[(&str, &str)] = &[("frame_rate", "60")];
+
 /// The file as it is written when there is none: every option at its
-/// default, which leaves the title's own values.
+/// default, which leaves the title's own values, but those of [`STARTING`].
 pub(super) fn default_text() -> String {
     let mut out = String::from(
         "; The compatibility layer's settings for this title: the title's graphics settings, which the
@@ -174,8 +179,30 @@ pub(super) fn default_text() -> String {
                 tail.push_str(&format!(" {var} wins over it."));
             }
             out.push_str(&format!("; {tail}\n"));
-            out.push_str(&format!("{} = default\n", s.key));
+            let value = STARTING.iter().find(|(k, _)| *k == s.key).map_or("default", |(_, v)| *v);
+            out.push_str(&format!("{} = {value}\n", s.key));
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_file_starts_at_60_frames_a_second_and_every_other_option_at_default() {
+        let text = default_text();
+        let file = File::parse(&text);
+        let mut seen = 0;
+        for e in file.entries() {
+            let s = SETTINGS.iter().find(|s| s.key == e.key).expect(e.key);
+            assert!(s.choices.iter().any(|c| c.text == e.value) || e.value == "default", "{}", e.key);
+            let starting = if e.key == "frame_rate" { "60" } else { "default" };
+            assert_eq!(e.value, starting, "{}", e.key);
+            seen += 1;
+        }
+        assert_eq!(seen, SETTINGS.iter().filter(|s| !s.at_launch()).count());
+        assert!(!text.contains("F10"));
+    }
 }

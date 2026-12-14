@@ -34,6 +34,8 @@ env:
   # The runtimes packaged beside the program (scripts/get-runtimes.ps1). Left out: VODKA's
   # third-party frame-generation unlockers (MFG, DLSSINT8) and the optional Ray Reconstruction.
   RUNTIMES: D3D12,DLSS,Streamline,FSR,XeSS,SDL3
+  # Listed in bin/runtimes.json as optional installs the launcher offers (not packaged).
+  OPTIONAL_RUNTIMES: DLSSRR
   # The VODKA release this runtime is ported onto (docs/UPDATING-BASE.md).
   VODKA_BASE: 0.5.5 (skuza-oss/vodka 8c65543)
 
@@ -230,6 +232,11 @@ jobs:
       - name: Test the runtime host
         if: github.ref != 'refs/heads/dev' && steps.runtime.outputs.cache-hit != 'true'
         run: cargo test --release --locked -p larp-hle -p larp-loader --lib
+      # launch.ps1 with a pretend package: each options.ini key, features.json, the frame-rate move.
+      - name: Test the launch script
+        if: github.ref != 'refs/heads/dev'
+        shell: powershell
+        run: ./scripts/test-launch.ps1
       - name: Test the framework
         if: github.ref != 'refs/heads/dev' && steps.framework-build.outputs.cache-hit != 'true'
         working-directory: romevi-server
@@ -282,13 +289,19 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force package/bin | Out-Null
           ./scripts/get-runtimes.ps1 -Destination package/bin -Components ($env:RUNTIMES -split ',')
+          # bin/runtimes.json: every runtime file with its version, hash and source, for the
+          # launcher's runtimes list (verify, repair, the optional installs).
+          ./scripts/get-runtimes.ps1 -Manifest package/bin/runtimes.json -Components ($env:RUNTIMES -split ',') -Optional ($env:OPTIONAL_RUNTIMES -split ',')
       - name: Package
         run: |
           out=package
           mkdir -p "$out/bin" "$out/framework" "$out/licenses"
           # apps/larp's program is named vodka.exe; ROME VI's launcher starts larp-multiplayer.exe.
           cp target/release/vodka.exe "$out/bin/larp-multiplayer.exe"
-          cp packaging/bin/launch.ps1 "$out/bin/"
+          cp packaging/bin/launch.ps1 packaging/bin/prepare-shaders.ps1 "$out/bin/"
+          # bin/features.json: what this package offers the launcher (launch.ps1 writes it).
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging/bin/launch.ps1 -WriteFeatures "$out/bin/features.json"
+          test -s "$out/bin/features.json" && test -s "$out/bin/runtimes.json" || { echo "::error::no features.json or runtimes.json"; exit 1; }
           # build.rs compiles the replacement shaders below the checkout (not CARGO_TARGET_DIR).
           test -d target/shader-replace || { echo "::error::no replacement shaders were built"; exit 1; }
           cp -r target/shader-replace "$out/bin/shader-replace"

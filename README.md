@@ -63,8 +63,13 @@ The program is `target/release/vodka.exe`; the package names it
 `.github/workflows/release.yml` builds the package on each push to `main`
 and publishes it on the ROME VI portal's Downloads page:
 
-- `bin/larp-multiplayer.exe`, `bin/launch.ps1` (how the launcher starts it)
-  and `bin/shader-replace/`;
+- `bin/larp-multiplayer.exe`, `bin/launch.ps1` (how the launcher starts it,
+  with the start options of `options.ini`), `bin/prepare-shaders.ps1`
+  (shader preparation before a launch) and `bin/shader-replace/`;
+- `bin/features.json` (what the package offers the launcher: the live
+  settings, the performance overlay's sizes, the options of `options.ini`
+  with their values) and `bin/runtimes.json` (each runtime file with its
+  version, hash, source and signer, required or optional);
 - the runtimes `scripts/get-runtimes.ps1` downloads from their publishers
   and checks against pinned SHA-256 hashes and signers: the Direct3D 12
   Agility SDK, DLSS, Streamline, FidelityFX, XeSS and SDL3;
@@ -80,6 +85,10 @@ and publishes it on the ROME VI portal's Downloads page:
 VODKA's launcher and updater are not built or shipped, and nothing in the
 package contacts VODKA's update servers. The ROME VI launcher installs and
 updates the client.
+
+`scripts/test-launch.ps1` tests `launch.ps1` with a pretend package: each
+option of `options.ini`, the rejected keys and values, `features.json` and
+the one-time move of the frame-rate cap into `settings.ini`.
 
 ### Testing a change without a release
 

@@ -52,6 +52,26 @@ CNF larp base. The VODKA entries below are upstream's.
   `larp-multiplayer.exe`, its shaders, the framework and the runtimes
   (Agility SDK, DLSS, Streamline, FidelityFX, XeSS, SDL3) fetched with
   pinned hashes. NVIDIA RTX cards only, as VODKA.
+- **Launch options:** `options.ini` takes the options that take effect at a
+  start (resolution, ultrawide, vsync, tearing, the pipeline banner, intro,
+  the game's language, the DLSS preset, async compute, lazy pipelines, GPU
+  crash details, rendering threads, mip bias, the streaming, card, texture
+  and DirectStorage budgets, the PlayStation pad's input, triggers, light
+  bar and haptics, and the overlay's theme), each checked; a wrong key or
+  value stops the launch with the reason. `bin/features.json` lists them
+  with their values for the launcher.
+- **Frame-rate cap in the settings:** `frame_rate` moved from `options.ini`
+  into `settings.ini`, where it changes while the game runs. A new
+  `settings.ini` starts at 60; once per package, a `frame_rate = default`
+  in an existing one becomes the cap `options.ini` set (else 60). The warm
+  pipeline manifest is rebuilt once after this update.
+- **Shader preparation:** `bin/prepare-shaders.ps1` (`-Pipelines`, `-Jobs`)
+  translates the game's shaders, and builds their pipelines, into the
+  package's cache before a launch, with the launch's own options.
+- **Runtimes list:** `bin/runtimes.json` names each runtime file with its
+  version, SHA-256, source and signer, required or optional, and the GPU
+  maker it is for. DLSS Ray Reconstruction is listed as an optional install
+  the launcher offers.
 
 ## 0.5.5 — Warm Pipeline Manifest, Red Smoke Compiler Fix, Ray Reconstruction Moiré Fix, 16:10, Languages & Launcher Polish
 

@@ -6,18 +6,30 @@ Directory containing vodka.exe. Defaults to the parent of the scripts directory.
 .PARAMETER Components
 Runtimes to install. Defaults to D3D12, DLSS, Streamline, MFG, FSR, and SDL3.
 Use DLSSRR and DLSSINT8 to install the optional DLSS runtimes.
+.PARAMETER Manifest
+Instead of installing, write the runtimes list (runtimes.json) to this file: every file of
+-Components (required) and -Optional (offered, not installed), with its component, version, path
+below -Destination, SHA-256, publisher URL (and the archive's SHA-256 and the entry in it), signer
+and the GPU vendor it is for. The ROME VI launcher verifies and repairs a package from it.
+.PARAMETER Optional
+With -Manifest: runtimes listed as optional installs.
 .EXAMPLE
 .\scripts\get-runtimes.ps1 -Components D3D12,DLSS,Streamline,MFG,SDL3
 .EXAMPLE
 .\scripts\get-runtimes.ps1 -Components DLSSRR,DLSSINT8
 .EXAMPLE
 .\scripts\get-runtimes.ps1 -Destination F:\Games\larp-60fps -WhatIf
+.EXAMPLE
+.\scripts\get-runtimes.ps1 -Manifest package\bin\runtimes.json -Components D3D12,DLSS -Optional DLSSRR
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$Destination = (Join-Path $PSScriptRoot '..'),
     [ValidateSet('D3D12', 'DLSS', 'DLSSRR', 'DLSSINT8', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3')]
     [string[]]$Components = @('D3D12', 'DLSS', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3'),
+    [string]$Manifest,
+    [ValidateSet('D3D12', 'DLSS', 'DLSSRR', 'DLSSINT8', 'Streamline', 'MFG', 'FSR', 'XeSS', 'SDL3')]
+    [string[]]$Optional = @(),
     [switch]$Help
 )
 
@@ -39,6 +51,9 @@ $fsr = 'https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/raw/7539ae8b6
 $runtimes = @{
     D3D12 = @{
         Label = 'Microsoft Direct3D 12 Agility SDK 1.620.2'
+        Product = 'Microsoft Direct3D 12 Agility SDK'
+        Version = '1.620.2'
+        Vendor = 'any'
         Folder = 'D3D12'
         Signer = 'Microsoft Corporation'
         Archive = 'https://api.nuget.org/v3-flatcontainer/microsoft.direct3d.d3d12/1.620.2/microsoft.direct3d.d3d12.1.620.2.nupkg'
@@ -51,6 +66,9 @@ $runtimes = @{
     }
     DLSS = @{
         Label = 'NVIDIA DLSS 310.9.16'
+        Product = 'NVIDIA DLSS'
+        Version = '310.9.16'
+        Vendor = 'nvidia'
         Folder = 'dlss'
         Signer = 'NVIDIA Corporation'
         Base = $dlss
@@ -61,6 +79,9 @@ $runtimes = @{
     }
     DLSSRR = @{
         Label = 'NVIDIA DLSS Ray Reconstruction 310.9.16'
+        Product = 'NVIDIA DLSS Ray Reconstruction'
+        Version = '310.9.16'
+        Vendor = 'nvidia'
         Folder = 'dlss'
         Signer = 'NVIDIA Corporation'
         Base = "$dlss/lib/Windows_x86_64/rel"
@@ -70,6 +91,9 @@ $runtimes = @{
     }
     DLSSINT8 = @{
         Label = 'DLSS INT8 Accelerator 0.4.3-bugfix2'
+        Product = 'DLSS INT8 Accelerator'
+        Version = '0.4.3-bugfix2'
+        Vendor = 'nvidia'
         Folder = 'dlss-int8'
         Archive = 'https://github.com/sdli1995/dlssg_for_sm86/releases/download/0.4.3-bugfix2/dlssg-release-0.4.3-bugfix2-x64.zip'
         ArchiveSha256 = '032735c063d372d52961ca4583d449fa2f800be74d5d6373da3ee9b574bc0860'
@@ -87,6 +111,9 @@ $runtimes = @{
     }
     Streamline = @{
         Label = 'NVIDIA Streamline 2.14.16'
+        Product = 'NVIDIA Streamline'
+        Version = '2.14.16'
+        Vendor = 'nvidia'
         Folder = 'streamline'
         Signer = 'NVIDIA Corporation'
         Archive = 'https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip'
@@ -106,6 +133,9 @@ $runtimes = @{
     }
     MFG = @{
         Label = 'Universal MFG-Unlocker 1.7.3 (dashdogy/MFG-Unlocker)'
+        Product = 'Universal MFG-Unlocker'
+        Version = '1.7.3'
+        Vendor = 'nvidia'
         Folder = 'mfg'
         Archive = 'https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip'
         ArchiveSha256 = '004A22747FD00AA0EA906B5D9A6F2F7EF35578631B7F3849DA73CBA811CD1222'
@@ -115,6 +145,9 @@ $runtimes = @{
     }
     FSR = @{
         Label = 'AMD FidelityFX SDK 2.4.0'
+        Product = 'AMD FidelityFX SDK'
+        Version = '2.4.0'
+        Vendor = 'any'
         Folder = 'fsr'
         Signer = 'Advanced Micro Devices'
         Base = $fsr
@@ -127,6 +160,9 @@ $runtimes = @{
     }
     XeSS = @{
         Label = 'Intel XeSS SDK 3.0.2'
+        Product = 'Intel XeSS SDK'
+        Version = '3.0.2'
+        Vendor = 'any'
         Folder = 'xess'
         Signer = 'Intel Corporation'
         Archive = 'https://github.com/intel/xess/releases/download/v3.0.2/XeSS_SDK_3.0.2.zip'
@@ -140,6 +176,9 @@ $runtimes = @{
     }
     SDL3 = @{
         Label = 'SDL3 3.4.20'
+        Product = 'SDL3'
+        Version = '3.4.20'
+        Vendor = 'any'
         Archive = 'https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-x64.zip'
         ArchiveSha256 = '368BED8B24E44AD9EA372990814F2343FCFB9E468ABB7F8F4A3BC146C7304752'
         Files = @(
@@ -173,6 +212,41 @@ function Save-UpstreamFile {
     } else {
         Invoke-WebRequest -Uri $Uri -OutFile $Path -UseBasicParsing
     }
+}
+
+# runtimes.json: one entry a file, required (-Components) or optional (-Optional). `vendor` is the
+# GPU maker whose cards the runtime is for (`any`: every card). `url` is the file itself, or with
+# `archive` the archive that holds it (its SHA-256 and the file's entry in it).
+if ($Manifest) {
+    $entries = foreach ($set in @(@{ Names = $Components; Required = $true }, @{ Names = $Optional; Required = $false })) {
+        foreach ($component in ($set.Names | Select-Object -Unique)) {
+            $runtime = $runtimes[$component]
+            foreach ($file in $runtime.Files) {
+                $entry = [ordered]@{
+                    name     = $component
+                    label    = $runtime.Product
+                    version  = $runtime.Version
+                    required = $set.Required
+                    vendor   = $runtime.Vendor
+                    path     = if ($runtime.Folder) { "$($runtime.Folder)/$($file.Name)" } else { $file.Name }
+                    sha256   = $file.Sha256.ToLowerInvariant()
+                }
+                if ($runtime.Archive) {
+                    $entry.url = $runtime.Archive
+                    $entry.archive = [ordered]@{ sha256 = $runtime.ArchiveSha256.ToLowerInvariant(); entry = $file.Source }
+                } else {
+                    $entry.url = "$($runtime.Base)/$($file.Source)"
+                }
+                if ($runtime.Signer) { $entry.signer = $runtime.Signer }
+                $entry
+            }
+        }
+    }
+    $json = [ordered]@{ format = 1; runtimes = @($entries) } | ConvertTo-Json -Depth 5
+    $Manifest = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Manifest)
+    [IO.File]::WriteAllText($Manifest, $json + "`n", (New-Object Text.UTF8Encoding $false))
+    Write-Host "Wrote the runtimes list ($(@($entries).Count) files) to '$Manifest'."
+    return
 }
 
 $Destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
