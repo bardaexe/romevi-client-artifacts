@@ -28,8 +28,8 @@ credentials. Supply your own copy of the Xbox Series title (build 1.0.2.1).
 | The external framework (`romevi-client.dll`) attached through the versioned host ABI before the title starts: bounded reads, entry hooks, call redirects and call replacement inside the verified image | `crates/larp-hle/src/romevi_host.rs`, `romevi_host/abi.rs`, `crates/larp-loader/src/callhook.rs` (`replace_call`) |
 | The framework's UI: text panels and bitmaps drawn by the overlay, keyboard, pointer and wheel routed to it, the game's input paused while it has them | `romevi_host/ui/`, `crates/larp-gpu/src/overlay.rs` and `overlay/bitmap.rs`, `modules/gameinput.rs`, `modules/gameinput/mnk.rs`, `mouselook.rs` |
 | A fresh save namespace for each online run, per server world; the shader cache stays shared | `romevi_host/storage.rs` |
-| The game's settings and F10's kept across online runs, apart from saves | `modules/xgamesave/preferences/`, `modules/xgamesave.rs`, `runtime.rs` |
-| The game's settings changed from the launcher while the game runs: `settings.ini` watched and applied live, `settings.status.json` written beside it | `crates/larp-hle/src/settings.rs` (`reload`, `apply`, `status_text`), `settings/watch.rs` |
+| The game's settings (`settings.ini`) kept across online runs, apart from saves | `modules/xgamesave/preferences/`, `modules/xgamesave.rs`, `runtime.rs` |
+| The game's settings changed from the launcher while the game runs: `settings.ini` watched and applied live, `settings.status.json` written beside it; VODKA's F10 menu and F9 key left out (cargo feature `layer-menu`, off), so both keys reach the game and the framework | `crates/larp-hle/src/settings.rs` (`reload`, `apply`, `status_text`), `settings/watch.rs`, `modules/gameinput.rs` |
 
 Online (the `romevi-required` build), what would make one player's world
 differ from another's, or run unvetted native code in the game, is off:

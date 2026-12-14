@@ -368,6 +368,7 @@ pub(crate) fn clear_motion() {
 }
 
 /// Returns the current live 1:1 `AimSensitivity` (radians per mouse count).
+#[cfg_attr(not(feature = "layer-menu"), allow(dead_code))]
 pub(crate) fn sensitivity() -> f32 {
     let bits = SENS_BITS.load(Ordering::Relaxed);
     if bits == 0 { DEFAULT_SENS } else { f32::from_bits(bits) }

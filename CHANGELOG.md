@@ -37,6 +37,12 @@ CNF larp base. The VODKA entries below are upstream's.
   simple, advanced; `LARP_PERF_OVERLAY` still wins) shows the panel in the
   top left and changes at once both ways; from simple to advanced and back
   the frames already counted are kept.
+- **F9 and F10 are free:** the settings menu over the game (F10) and the
+  performance panel's key (F9) are left out of ROME VI's builds (the cargo
+  feature `layer-menu`, off); the launcher changes the settings, and both
+  keys go on to the game and to the framework's resources like any other.
+  F7 (first person) and the mouse and keyboard hotkeys (F5, F6, F8, `[`,
+  `]`) stay. The files' headers name the launcher.
 - **Launcher required:** the `romevi-required` build starts only from the
   ROME VI launcher.
 - **Off online:** third-party `mods\` DLLs and ASIs, the weather schedule

@@ -375,7 +375,7 @@ pub(crate) const CONTROLS: &[ControlMeta] = &[
 ];
 
 const DEFAULT_BINDINGS_INI: &str = "\
-# Edit while the game is closed, or live via F10 -> Controls.
+# The ROME VI launcher's controls (the build's game settings) edit this file; the game applies a change while it runs.
 # Live hotkeys: F5 = on-foot mode, F6 = cursor lock, F8 = auto-center, [/] = AimSensitivity
 Sensitivity = 0.135
 NativeAim = 1

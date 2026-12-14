@@ -334,7 +334,7 @@ fn postfx_asked() -> Strips {
                 vignette = !asked.vignette,
                 dark_edges = !asked.gradient,
                 heat_haze = !asked.heat_haze,
-                "screen effects left out (F10 depth_of_field / vignette / dark_edges / heat_haze, \
+                "screen effects left out (settings depth_of_field / vignette / dark_edges / heat_haze, \
                  LARP_DEPTH_OF_FIELD / LARP_VIGNETTE / LARP_DARK_EDGES / LARP_HEAT_HAZE = 0): \
                  the programs they change are translated without them"
             );

@@ -32,6 +32,9 @@ tracing.workspace = true
 
 [features]
 romevi-required = []
+# VODKA's settings menu over the game (F10) and the performance panel's key (F9); off in ROME VI's
+# builds (`larp-hle` `layer-menu`).
+layer-menu = ["larp-hle/layer-menu"]
 # Debug-level logs and the debugging switches (frame capture, stack dumps,
 # the host debug layer, scripted keys). Off in a plain release build.
 diagnostics = [

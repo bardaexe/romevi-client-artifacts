@@ -32,6 +32,8 @@ use super::xgameruntime::{HRESULT, S_OK};
 use crate::{HleExport, HleModule};
 
 pub(crate) mod menumouse;
+// Its live setters and the rebind capture serve the settings menu's Controls page (`layer-menu`).
+#[cfg_attr(not(feature = "layer-menu"), allow(dead_code))]
 pub mod mnk;
 pub mod playstation;
 mod haptics;
@@ -381,7 +383,10 @@ fn with_keys(pad: PadState, keys: &PadState) -> PadState {
 }
 
 /// The performance panel's key, F9 (`larp_gpu::overlay::perf`): each
-/// press shows or hides the panel. The title is not given the key.
+/// press shows or hides the panel. The title is not given the key. Only
+/// with the settings menu (`layer-menu`): otherwise the panel is the
+/// `perf_overlay` setting and F9 is an ordinary key.
+#[cfg(feature = "layer-menu")]
 fn perf_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     const F9: u8 = 0x78;
     static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -444,6 +449,19 @@ fn menu_input(pad: PadState, keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
     settings_menu_input(pad, keys)
 }
 
+/// Without the settings menu (`layer-menu`): F7 switches the first-person
+/// view and is not given to the title; every other key and the pad go on
+/// (F9 and F10 too, to the title and the framework).
+#[cfg(not(feature = "layer-menu"))]
+fn settings_menu_input(pad: PadState, mut keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
+    const F7: u8 = 0x76;
+    let held = if keys.iter().any(|k| k.virtual_key == F7) { crate::settings::FIRST_PERSON } else { 0 };
+    crate::settings::input_with_keys(held, false, &[]);
+    keys.retain(|key| key.virtual_key != F7);
+    (pad, keys)
+}
+
+#[cfg(feature = "layer-menu")]
 fn settings_menu_input(pad: PadState, mut keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
     use crate::settings as menu;
     // Virtual keys: F10, F7, the arrows, Enter, Escape, Tab, Page Up, Page Down.
@@ -853,7 +871,9 @@ impl Hub {
         }
         // A change of the settings file (the launcher's), on the thread that takes F7.
         crate::settings::poll();
-        let (pad, keys) = held_at_menu(menu_input(host_pad, perf_key(keys)));
+        #[cfg(feature = "layer-menu")]
+        let keys = perf_key(keys);
+        let (pad, keys) = held_at_menu(menu_input(host_pad, keys));
         let events = self.state().poll(&self.devices, pad, keys);
         stats::polled();
         self.deliver(events);
@@ -1774,6 +1794,35 @@ pub(super) fn extended_scan_code(vk: u8, raw_scan: u32) -> u32 {
         raw_scan | 0xE000
     } else {
         raw_scan
+    }
+}
+
+#[cfg(all(test, not(feature = "layer-menu")))]
+mod key_tests {
+    use super::*;
+
+    fn key(vk: u8) -> KeyState {
+        KeyState { virtual_key: vk, ..KeyState::default() }
+    }
+
+    #[test]
+    fn f9_and_f10_go_on_to_the_title_and_open_nothing() {
+        let pad = PadState { buttons: A | UP, ..PadState::default() };
+        let keys = vec![key(0x78), key(0x79), key(b'W')];
+        let (out_pad, out_keys) = settings_menu_input(pad, keys.clone());
+        assert_eq!(out_pad, pad);
+        assert_eq!(out_keys, keys);
+        assert!(!f10_open());
+        // Held over several polls, still nothing opens.
+        let (_, out_keys) = settings_menu_input(pad, keys.clone());
+        assert_eq!(out_keys, keys);
+        assert!(!f10_open());
+    }
+
+    #[test]
+    fn f7_is_taken_from_the_title() {
+        let (_, out) = settings_menu_input(PadState::default(), vec![key(0x76), key(0x79)]);
+        assert_eq!(out, vec![key(0x79)]);
     }
 }
 

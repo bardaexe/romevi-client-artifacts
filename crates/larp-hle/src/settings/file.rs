@@ -149,10 +149,11 @@ pub(super) fn default_text() -> String {
 ; console build has no menu for, and the layer's own options.
 ;
 ; `default` leaves the title's own value (the layer's, for one of the layer's options): with every key at
-; default this file changes nothing. The menu over the game (F10) shows the same options and writes
-; each change here at once, keeping these comments. An environment variable that sets the same thing
-; (each option's comment names it) wins over this file. Unknown keys and values not listed are
-; reported in the log and ignored.
+; default this file changes nothing. The ROME VI launcher shows the same options (the build's game
+; settings) and changes one line at a time here, keeping these comments; while the game runs it reads
+; this file again and applies a change as each option's comment says (at once, or at the next start).
+; An environment variable that sets the same thing (each option's comment names it) wins over this
+; file. Unknown keys and values not listed are reported in the log and ignored.
 ",
     );
     for page in [Page::Picture, Page::Untested] {

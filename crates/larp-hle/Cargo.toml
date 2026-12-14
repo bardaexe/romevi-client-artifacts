@@ -56,8 +56,9 @@ windows-sys = { workspace = true, features = [
 ] }
 
 [features]
-default = ["layer-menu"]
-# The settings menu over the game (F10, `settings/menu.rs`) and the performance panel's key (F9).
+# The settings menu over the game (F10, `settings/menu.rs`) and the performance panel's key (F9),
+# as in VODKA. Off in ROME VI's builds: the launcher changes the settings (written to the file,
+# applied while the game runs), and F9 and F10 are the game's and the framework's.
 layer-menu = []
 # Debugging switches (scripted keys and the like).
 diagnostics = ["larp-gpu/diagnostics", "larp-loader/diagnostics"]
