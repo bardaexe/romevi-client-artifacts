@@ -920,6 +920,7 @@ fn store() -> Option<&'static Mutex<LiveStore>> {
                         sprint = ?b.sprint_mode,
                         "mouse and keyboard: on, as bindings.ini binds them"
                     );
+                    watch_bindings();
                     Some(Mutex::new(LiveStore {
                         path,
                         raw_text,
@@ -936,7 +937,7 @@ fn store() -> Option<&'static Mutex<LiveStore>> {
 }
 
 /// Thread-local cached bindings snapshot (never locks `store()` on the 8 ms poll
-/// unless settings were edited via `F10 -> Controls`, `[`/`]`, or `F8`).
+/// unless the file or the in-game controls changed).
 fn load_bindings() -> Option<Arc<Bindings>> {
     let lock = store()?;
     thread_local! {
@@ -958,30 +959,130 @@ fn load_bindings() -> Option<Arc<Bindings>> {
     })
 }
 
-fn sync_live(b: &Bindings) {
-    if let Some(s) = b.aim.sensitivity {
-        let _ = crate::mouselook::set_sensitivity(s);
+impl LiveStore {
+    /// Makes `text` (read as `b`) the live bindings: the settings the hooks
+    /// read directly first, then the snapshot and its revision.
+    fn publish(&mut self, text: String, b: Bindings) {
+        match b.aim.sensitivity {
+            Some(s) => {
+                let _ = crate::mouselook::set_sensitivity(s);
+            }
+            // The line taken out: back to the default (a NaN is the default).
+            None if self.bindings.aim.sensitivity.is_some() => {
+                let _ = crate::mouselook::set_sensitivity(f32::NAN);
+            }
+            None => {}
+        }
+        crate::mouselook::set_invert_y(b.aim.invert_y);
+        crate::vehicle::set_keyboard_driving(b.vehicle.keyboard_driving);
+        crate::vehicle::set_auto_center_mode(b.vehicle.auto_center);
+        self.raw_text = text;
+        self.bindings = Arc::new(b);
+        CONFIG_REV.fetch_add(1, Release);
     }
-    crate::mouselook::set_invert_y(b.aim.invert_y);
-    crate::vehicle::set_keyboard_driving(b.vehicle.keyboard_driving);
-    crate::vehicle::set_auto_center_mode(b.vehicle.auto_center);
-    CONFIG_REV.fetch_add(1, Release);
+}
+
+/// Whether a file read while the game runs can replace the live bindings: it
+/// reads, binds something (an empty or half-saved file binds nothing), and
+/// keeps mouse and keyboard on (`Enabled = 0` takes effect at the next start).
+fn live_bindings(text: &str) -> Result<Bindings, String> {
+    let b = parse(text)?;
+    if !b.enabled {
+        return Err("Enabled = 0 takes effect at the next start".to_owned());
+    }
+    if b.buttons.is_empty() && b.sprint.is_empty() && b.axes.iter().all(Vec::is_empty) {
+        return Err("it binds no key".to_owned());
+    }
+    Ok(b)
+}
+
+// A missing file interrupts the sequence. Two equal reads debounce editor saves
+// without relying on timestamp granularity or file length.
+#[derive(Default)]
+struct BindingWatch {
+    revision: u64,
+    previous: Option<String>,
+    pending: bool,
+}
+
+impl BindingWatch {
+    fn observe(&mut self, revision: u64, text: Option<String>) -> Option<&str> {
+        // A quick external undo can match the previous poll even though an
+        // in-game save changed the live settings in between.
+        if revision != self.revision || text != self.previous {
+            self.revision = revision;
+            self.pending = text.is_some();
+            self.previous = text;
+            return None;
+        }
+        if std::mem::take(&mut self.pending) {
+            self.previous.as_deref()
+        } else {
+            None
+        }
+    }
+}
+
+/// Reads `bindings.ini` every 300 ms while the game runs and makes a change
+/// saved elsewhere (the ROME VI launcher's controls, an editor) live once two
+/// reads agree.
+fn watch_bindings() {
+    let worker = std::thread::Builder::new().name("bindings-watch".into()).spawn(move || {
+        let Some(lock) = store() else { return };
+        let path = lock.lock().unwrap_or_else(|e| e.into_inner()).path.clone();
+        let mut watch = BindingWatch::default();
+        loop {
+            std::thread::sleep(Duration::from_millis(300));
+            let revision = CONFIG_REV.load(Acquire);
+            let Some(text) = watch.observe(revision, std::fs::read_to_string(&path).ok()) else {
+                continue;
+            };
+            let mut live = lock.lock().unwrap_or_else(|e| e.into_inner());
+            // If an in-game save raced this read, the next disk sample wins.
+            if CONFIG_REV.load(Acquire) != revision || text == live.raw_text {
+                continue;
+            }
+            match live_bindings(text) {
+                Ok(b) => {
+                    live.publish(text.to_owned(), b);
+                    tracing::info!(file = %path.display(), "reloaded keyboard and mouse bindings");
+                }
+                Err(error) => tracing::warn!(%error, "keeping previous keyboard and mouse bindings"),
+            }
+        }
+    });
+    if let Err(error) = worker {
+        tracing::warn!(%error, "could not watch keyboard and mouse bindings");
+    }
+}
+
+/// The text an in-game edit is made on: the file as it is on disk, so an
+/// outside save the watch has not taken yet is kept, unless it is gone or
+/// does not read (an editor still writing it): then the live text.
+fn edit_base(disk: Option<String>, live: &str) -> String {
+    disk.filter(|text| parse(text).is_ok()).unwrap_or_else(|| live.to_owned())
+}
+
+/// Saves an in-game edit (the hotkeys', the title's prompts') and only then
+/// makes it live: a save that fails changes nothing.
+fn save_edit(edit: impl FnOnce(&str) -> Result<String, String>) -> Result<PathBuf, String> {
+    let lock = store().ok_or("bindings.ini not active")?;
+    let mut live = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let disk = match std::fs::read_to_string(&live.path) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.to_string()),
+    };
+    let text = edit(&edit_base(disk, &live.raw_text))?;
+    let bindings = parse(&text)?;
+    save_atomic(&live.path, &text).map_err(|e| e.to_string())?;
+    let path = live.path.clone();
+    live.publish(text, bindings);
+    Ok(path)
 }
 
 fn mutate_key(key_name: &str, aliases: &[&str], value: &str) -> Result<PathBuf, String> {
-    let Some(lock) = store() else {
-        return Err("bindings.ini not active".to_owned());
-    };
-    let (path, text) = {
-        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-        let next_text = upsert_ini_key(&guard.raw_text, key_name, aliases, value);
-        let next_bindings = parse(&next_text)?;
-        sync_live(&next_bindings);
-        guard.raw_text = next_text.clone();
-        guard.bindings = Arc::new(next_bindings);
-        (guard.path.clone(), next_text)
-    };
-    save_atomic(&path, &text).map(|()| path).map_err(|e| e.to_string())
+    save_edit(|text| Ok(upsert_ini_key(text, key_name, aliases, value)))
 }
 
 pub fn enabled() -> bool {
@@ -1197,19 +1298,7 @@ pub(crate) fn set_binding(control_key: &str, vk: Option<u8>) -> Result<PathBuf, 
 }
 
 pub(crate) fn reset_defaults() -> Result<PathBuf, String> {
-    let Some(lock) = store() else {
-        return Err("bindings.ini not active".to_owned());
-    };
-    let (path, text) = {
-        let mut guard = lock.lock().unwrap_or_else(|e| e.into_inner());
-        let next_text = DEFAULT_BINDINGS_INI.to_owned();
-        let next_bindings = parse(&next_text)?;
-        sync_live(&next_bindings);
-        guard.raw_text = next_text.clone();
-        guard.bindings = Arc::new(next_bindings);
-        (guard.path.clone(), next_text)
-    };
-    save_atomic(&path, &text).map(|()| path).map_err(|e| e.to_string())
+    save_edit(|_| Ok(DEFAULT_BINDINGS_INI.to_owned()))
 }
 
 /// The cursor is hidden: mouse and keyboard on, F10 closed, not unlocked via F6,
@@ -1899,6 +1988,91 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_stable_readable_outside_saves_replace_the_bindings() {
+        let mut watch = BindingWatch::default();
+        let original = "MoveUp = W\n";
+        let edited = "MoveUp = Z\n";
+        assert_eq!(watch.observe(1, Some(original.into())), None);
+        assert_eq!(watch.observe(1, Some(edited.into())), None);
+        assert_eq!(watch.observe(1, None), None);
+        assert_eq!(watch.observe(1, Some(edited.into())), None);
+        assert_eq!(watch.observe(1, Some(edited.into())), Some(edited));
+        assert_eq!(watch.observe(1, Some(edited.into())), None);
+        // An in-game save between two reads starts the count again.
+        assert_eq!(watch.observe(2, Some(edited.into())), None);
+        assert_eq!(watch.observe(2, Some(edited.into())), Some(edited));
+        for refused in ["", "# saving", "MoveUp = bogus", "AimSensitivity = NaN", "Enabled = 0\nMoveUp = W", "MoveUp = none"] {
+            assert!(live_bindings(refused).is_err(), "{refused}");
+        }
+        let taken = live_bindings("Unknown = X\nMoveUp = Z\nAimSensitivity = 0.0012\n").unwrap();
+        assert_eq!(taken.axes[5], vec![b'Z']);
+        assert_eq!(taken.aim.sensitivity, Some(0.0012));
+    }
+
+    #[test]
+    fn an_in_game_edit_keeps_an_outside_save_not_yet_taken() {
+        let live = "MoveUp = W\n";
+        assert_eq!(edit_base(Some("MoveUp = Z\n".into()), live), "MoveUp = Z\n");
+        assert_eq!(edit_base(None, live), live);
+        assert_eq!(edit_base(Some("MoveUp = bogus\n".into()), live), live);
+    }
+
+    // Run in a child so the process-wide store and watch use a file of their own.
+    #[test]
+    fn outside_saves_go_live_and_in_game_edits_merge_them() {
+        const CHILD: &str = "ROMEVI_TEST_BINDINGS_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let path = std::env::temp_dir().join(format!("romevi-bindings-{}.ini", std::process::id()));
+            save_atomic(&path, "MoveUp = W\n").unwrap();
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "modules::gameinput::mnk::tests::outside_saves_go_live_and_in_game_edits_merge_them"])
+                .env(CHILD, &path)
+                .env("LARP_MNK", "1")
+                .env("LARP_MNK_BINDINGS", &path)
+                .status()
+                .unwrap();
+            let _ = std::fs::remove_file(path);
+            assert!(status.success());
+            return;
+        }
+        let path = PathBuf::from(std::env::var_os(CHILD).unwrap());
+        let forward = || load_bindings().unwrap().axes[5].clone();
+        let wait_for = |want: Vec<u8>| {
+            let start = Instant::now();
+            while forward() != want {
+                assert!(start.elapsed() < Duration::from_secs(5), "still {:?}", forward());
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        };
+        assert_eq!(forward(), vec![b'W']);
+        // A file that does not read, or binds nothing, leaves the keys as they are.
+        std::fs::write(&path, "MoveUp = bogus\n").unwrap();
+        std::thread::sleep(Duration::from_millis(800));
+        assert_eq!(forward(), vec![b'W']);
+        std::fs::write(&path, "").unwrap();
+        std::thread::sleep(Duration::from_millis(800));
+        assert_eq!(forward(), vec![b'W']);
+        // The launcher's save goes live, with the look's sensitivity.
+        save_atomic(&path, "MoveUp = Z\nAimSensitivity = 0.0012\nInvertY = 1\n").unwrap();
+        wait_for(vec![b'Z']);
+        assert_eq!(aim_sensitivity(), 0.0012);
+        assert_eq!(crate::mouselook::sensitivity(), 0.0012);
+        assert!(invert_y());
+        // An in-game edit right after another outside save keeps that save.
+        save_atomic(&path, "MoveUp = S\nAimSensitivity = 0.0012\n").unwrap();
+        set_invert_y(true).unwrap();
+        assert_eq!(forward(), vec![b'S']);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "MoveUp = S\nAimSensitivity = 0.0012\nInvertY = 1\n");
+        // The in-game save is not read back as an outside one, and a later outside one still is.
+        std::thread::sleep(Duration::from_millis(800));
+        assert!(invert_y());
+        save_atomic(&path, "MoveUp = Z\n").unwrap();
+        wait_for(vec![b'Z']);
+        assert!(!invert_y());
+        assert_eq!(crate::mouselook::sensitivity(), 0.0015, "the line taken out is the default again");
+    }
 
     fn ks(vk: u8) -> KeyState {
         KeyState { virtual_key: vk, ..Default::default() }

@@ -127,7 +127,7 @@ try {
     $r = Invoke-Launch @('-WriteFeatures', $features)
     if ($r.Code -ne 0) { Fail "-WriteFeatures failed: $($r.Lines -join ' ')" }
     $f = Get-Content -Raw $features | ConvertFrom-Json
-    if ($f.format -ne 1 -or -not $f.settings_live -or $f.menu_keys -or -not $f.prepare_shaders) { Fail 'features.json flags' }
+    if ($f.format -ne 1 -or -not $f.settings_live -or -not $f.bindings_live -or $f.menu_keys -or -not $f.prepare_shaders) { Fail 'features.json flags' }
     if (($f.perf_overlay -join ',') -ne 'off,simple,advanced') { Fail 'features.json perf_overlay' }
     $keys = @($f.options.PSObject.Properties.Name)
     foreach ($c in $cases) {

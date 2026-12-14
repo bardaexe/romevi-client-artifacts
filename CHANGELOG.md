@@ -33,6 +33,13 @@ CNF larp base. The VODKA entries below are upstream's.
   it writes `settings.status.json` beside it: for each option the file's
   value, the value this run puts in, when a change takes effect and why,
   the layer's status line and the title's own value.
+- **Keys while the game runs:** `bindings.ini` is watched like
+  `settings.ini` (VODKA's later bindings watch): a change saved by the
+  launcher goes live once two reads agree; a file that does not read or
+  binds no key keeps the keys as they are, and `Enabled = 0` takes effect at
+  the next start. An in-game edit (`[`, `]`, F8) is made on the file as it
+  is on disk, so it keeps a launcher's change not yet taken, and goes live
+  only once saved.
 - **Performance overlay setting:** `perf_overlay` in `settings.ini` (off,
   simple, advanced; `LARP_PERF_OVERLAY` still wins) shows the panel in the
   top left and changes at once both ways; from simple to advanced and back

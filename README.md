@@ -30,6 +30,7 @@ credentials. Supply your own copy of the Xbox Series title (build 1.0.2.1).
 | A fresh save namespace for each online run, per server world; the shader cache stays shared | `romevi_host/storage.rs` |
 | The game's settings (`settings.ini`) kept across online runs, apart from saves | `modules/xgamesave/preferences/`, `modules/xgamesave.rs`, `runtime.rs` |
 | The game's settings changed from the launcher while the game runs: `settings.ini` watched and applied live, `settings.status.json` written beside it; VODKA's F10 menu and F9 key left out (cargo feature `layer-menu`, off), so both keys reach the game and the framework | `crates/larp-hle/src/settings.rs` (`reload`, `apply`, `status_text`), `settings/watch.rs`, `modules/gameinput.rs` |
+| The mouse and keyboard keys changed from the launcher while the game runs: `bindings.ini` watched, in-game edits merged with the file on disk | `modules/gameinput/mnk.rs` (`watch_bindings`, `save_edit`) |
 
 Online (the `romevi-required` build), what would make one player's world
 differ from another's, or run unvetted native code in the game, is off:

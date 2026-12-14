@@ -75,7 +75,7 @@ if ($WriteFeatures) {
         status_file            = 'preferences/7952987A/settings.status.json'
         frame_rate_in_settings = $true
         perf_overlay           = @('off', 'simple', 'advanced')
-        bindings_live          = $false
+        bindings_live          = $true
         menu_keys              = $false
         prepare_shaders        = $true
         prepare_shaders_script = 'bin/prepare-shaders.ps1'
