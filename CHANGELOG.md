@@ -74,7 +74,13 @@ CNF larp base. The VODKA entries below are upstream's.
   pipeline manifest is rebuilt once after this update.
 - **Shader preparation:** `bin/prepare-shaders.ps1` (`-Pipelines`, `-Jobs`)
   translates the game's shaders, and builds their pipelines, into the
-  package's cache before a launch, with the launch's own options.
+  shader cache before a launch, with the launch's own options.
+- **One shader cache for each channel:** the cache is the folder the
+  launcher names in `ROMEVI_CACHE_DIR`, one for each channel and shared by
+  its builds, so a new build starts with the pipelines the last one made
+  (every part of the cache is keyed by the runtime that wrote it: what no
+  longer fits is made again). Started by hand, without it, the package keeps
+  its own `cache\`. `bin/features.json` says so (`cache_from_launcher`).
 - **Runtimes list:** `bin/runtimes.json` names each runtime file with its
   version, SHA-256, source and signer, required or optional, and the GPU
   maker it is for. DLSS Ray Reconstruction is listed as an optional install

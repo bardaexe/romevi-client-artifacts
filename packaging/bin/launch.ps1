@@ -9,8 +9,11 @@
 # options.ini (below), both in the package's folder, at each launch. The game's own settings,
 # which can change while it runs, are in preferences\7952987A\settings.ini, and the mouse and
 # keyboard keys in bindings.ini: the game reads both and applies a change at once where it can.
-# The shader cache (cache\), the online saves (data-online\), the persistent preferences
-# (preferences\) and the log (logs\play.log, written anew at each launch) stay there too.
+# The online saves (data-online\), the persistent preferences (preferences\) and the log
+# (logs\play.log, written anew at each launch) stay there too. The shader and pipeline cache is
+# the folder the launcher names in ROMEVI_CACHE_DIR, one for each of its channels and shared by
+# that channel's builds (every part of it is keyed by the runtime that wrote it, so a new build
+# reuses what still fits and redoes the rest); without it, the package's own cache\.
 #
 # -PrepareShaders translates the game's shaders into the shader cache with the same environment
 # as a launch, and with -Pipelines also builds their pipelines (bin\prepare-shaders.ps1 starts
@@ -67,7 +70,8 @@ $options = [ordered]@{
 }
 
 # What the package offers the launcher: the settings changed while the game runs, the options
-# above, shader preparation and the runtimes list.
+# above, shader preparation, the runtimes list, and that the shader cache is the folder the
+# launcher names in ROMEVI_CACHE_DIR.
 if ($WriteFeatures) {
     $features = [ordered]@{
         format                 = 1
@@ -80,6 +84,7 @@ if ($WriteFeatures) {
         prepare_shaders        = $true
         prepare_shaders_script = 'bin/prepare-shaders.ps1'
         runtimes               = 'bin/runtimes.json'
+        cache_from_launcher    = $true
         options                = $options
     }
     $json = $features | ConvertTo-Json -Depth 6
@@ -177,7 +182,11 @@ if (-not $Check -and -not (Test-Path -LiteralPath $moved)) {
 # Only these switches: none taken over from the shell this is started in.
 Get-ChildItem env:LARP_* | ForEach-Object { Remove-Item "env:$($_.Name)" }
 $env:LARP_LOG = 'info'
-$env:LARP_CACHE_DIR = Join-Path $here 'cache'
+# The launcher's folder for this build's channel, else the package's own (a start by hand).
+$cache = "$env:ROMEVI_CACHE_DIR".Trim()
+if (-not $cache) { $cache = Join-Path $here 'cache' }
+elseif (-not [IO.Path]::IsPathRooted($cache)) { $cache = Join-Path $here $cache }
+$env:LARP_CACHE_DIR = $cache
 $env:LARP_DATA_DIR = Join-Path $here 'data-online'
 # The runtimes beside the program (scripts\get-runtimes.ps1 fetched them for the package).
 $env:LARP_DLSS_PATH = Join-Path $bin 'dlss'

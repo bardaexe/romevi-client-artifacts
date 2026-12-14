@@ -1,5 +1,6 @@
 # Prepares ROME VI's game client's shaders before a launch: translates the game's shaders into the
-# package's shader cache (cache\shaders), and with -Pipelines also builds their Direct3D 12
+# shader cache (its shaders\ folder; the cache is the launcher's folder for the build's channel,
+# ROMEVI_CACHE_DIR, else the package's cache\), and with -Pipelines also builds their Direct3D 12
 # pipelines, so the first minutes in the world do not wait for them. The ROME VI launcher runs it
 # from a build's Shaders settings, or before Play when the player asks for that.
 #

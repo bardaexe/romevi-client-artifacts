@@ -232,7 +232,7 @@ jobs:
       - name: Test the runtime host
         if: github.ref != 'refs/heads/dev' && steps.runtime.outputs.cache-hit != 'true'
         run: cargo test --release --locked -p larp-hle -p larp-loader --lib
-      # launch.ps1 with a pretend package: each options.ini key, features.json, the frame-rate move.
+      # launch.ps1 with a pretend package: each options.ini key, features.json, the cache folder, the frame-rate move.
       - name: Test the launch script
         if: github.ref != 'refs/heads/dev'
         shell: powershell

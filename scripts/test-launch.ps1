@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
 Tests packaging\bin\launch.ps1 without the game: what each options.ini key sets, that an unknown
-key or value stops the launch, the features.json it writes, and the one-time move of the frame-rate
+key or value stops the launch, the features.json it writes, the shader cache folder (the
+launcher's ROMEVI_CACHE_DIR, else the package's cache\), and the one-time move of the frame-rate
 cap into settings.ini.
 
 .DESCRIPTION
@@ -63,6 +64,22 @@ try {
     if ($base.Vars.ContainsKey('LARP_FRAME_RATE')) { Fail 'LARP_FRAME_RATE is set: the cap is settings.ini''s now' }
     if ($base.Vars.Count -ne 9) { Fail "expected the 9 fixed variables, got $($base.Vars.Keys -join ', ')" }
     if ($base.Args -notlike 'run *--execute -- -skipToIIS') { Fail "arguments: $($base.Args)" }
+
+    # The shader cache: the package's own cache\ when started by hand, else the launcher's folder
+    # for the channel (ROMEVI_CACHE_DIR); a relative one is the package's.
+    if ($base.Vars['LARP_CACHE_DIR'] -ne (Join-Path $pkg 'cache')) { Fail "LARP_CACHE_DIR by hand is $($base.Vars['LARP_CACHE_DIR'])" }
+    $shared = Join-Path $root 'shader-cache\dev'
+    try {
+        $env:ROMEVI_CACHE_DIR = $shared
+        $got = Get-Launch @()
+        if ($got.Vars['LARP_CACHE_DIR'] -ne $shared) { Fail "LARP_CACHE_DIR with ROMEVI_CACHE_DIR is $($got.Vars['LARP_CACHE_DIR'])" }
+        $env:ROMEVI_CACHE_DIR = '  '
+        if ((Get-Launch @()).Vars['LARP_CACHE_DIR'] -ne (Join-Path $pkg 'cache')) { Fail 'a blank ROMEVI_CACHE_DIR is not the package''s cache' }
+        $env:ROMEVI_CACHE_DIR = 'elsewhere'
+        if ((Get-Launch @()).Vars['LARP_CACHE_DIR'] -ne (Join-Path $pkg 'elsewhere')) { Fail 'a relative ROMEVI_CACHE_DIR is not inside the package' }
+    } finally {
+        Remove-Item env:ROMEVI_CACHE_DIR -ErrorAction SilentlyContinue
+    }
 
     # Each key, as its variable or argument.
     $cases = @(
@@ -129,6 +146,7 @@ try {
     $f = Get-Content -Raw $features | ConvertFrom-Json
     if ($f.format -ne 1 -or -not $f.settings_live -or -not $f.bindings_live -or $f.menu_keys -or -not $f.prepare_shaders) { Fail 'features.json flags' }
     if (($f.perf_overlay -join ',') -ne 'off,simple,advanced') { Fail 'features.json perf_overlay' }
+    if ($f.cache_from_launcher -ne $true) { Fail 'features.json cache_from_launcher' }
     $keys = @($f.options.PSObject.Properties.Name)
     foreach ($c in $cases) {
         $key = ($c[0] -split '=')[0].Trim()
@@ -168,6 +186,15 @@ try {
     $ErrorActionPreference = 'Continue'
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $prepare -Pipelines -Jobs 3 2>&1
     if (($out -join ' ') -notlike '*preparing its shaders and pipelines*') { Fail "prepare-shaders.ps1: $($out -join ' ')" }
+    # It prepares into the launcher's folder when it names one, and makes it.
+    $env:ROMEVI_CACHE_DIR = $shared
+    try {
+        $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $prepare 2>&1
+    } finally {
+        Remove-Item env:ROMEVI_CACHE_DIR -ErrorAction SilentlyContinue
+    }
+    if (($out -join ' ') -notlike "*into $shared*") { Fail "prepare-shaders.ps1 with ROMEVI_CACHE_DIR: $($out -join ' ')" }
+    if (-not (Test-Path -LiteralPath $shared -PathType Container)) { Fail "prepare-shaders.ps1 did not make $shared" }
 
     Write-Host 'launch.ps1: all checks passed'
 } finally {

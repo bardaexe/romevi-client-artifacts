@@ -69,7 +69,9 @@ and publishes it on the ROME VI portal's Downloads page:
   (shader preparation before a launch) and `bin/shader-replace/`;
 - `bin/features.json` (what the package offers the launcher: the live
   settings, the performance overlay's sizes, the options of `options.ini`
-  with their values) and `bin/runtimes.json` (each runtime file with its
+  with their values, and that the shader cache is the folder the launcher
+  names in `ROMEVI_CACHE_DIR`, one for each channel, else the package's own
+  `cache\`) and `bin/runtimes.json` (each runtime file with its
   version, hash, source and signer, required or optional);
 - the runtimes `scripts/get-runtimes.ps1` downloads from their publishers
   and checks against pinned SHA-256 hashes and signers: the Direct3D 12
@@ -88,8 +90,9 @@ package contacts VODKA's update servers. The ROME VI launcher installs and
 updates the client.
 
 `scripts/test-launch.ps1` tests `launch.ps1` with a pretend package: each
-option of `options.ini`, the rejected keys and values, `features.json` and
-the one-time move of the frame-rate cap into `settings.ini`.
+option of `options.ini`, the rejected keys and values, `features.json`, the
+shader cache folder and the one-time move of the frame-rate cap into
+`settings.ini`.
 
 ### Testing a change without a release
 
