@@ -33,6 +33,10 @@ CNF larp base. The VODKA entries below are upstream's.
   it writes `settings.status.json` beside it: for each option the file's
   value, the value this run puts in, when a change takes effect and why,
   the layer's status line and the title's own value.
+- **Performance overlay setting:** `perf_overlay` in `settings.ini` (off,
+  simple, advanced; `LARP_PERF_OVERLAY` still wins) shows the panel in the
+  top left and changes at once both ways; from simple to advanced and back
+  the frames already counted are kept.
 - **Launcher required:** the `romevi-required` build starts only from the
   ROME VI launcher.
 - **Off online:** third-party `mods\` DLLs and ASIs, the weather schedule

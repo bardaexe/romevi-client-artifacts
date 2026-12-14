@@ -271,6 +271,13 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         },
         Target::DrawScale => parse_scale_env(&text, 0.20, 1.50),
         Target::CrowdDensity | Target::TrafficDensity => parse_scale_env(&text, 0.0, 1.50),
+        // Off, simple, or advanced (`full`, and as before `1` and `on`).
+        Target::PerfOverlay => match text.trim().to_ascii_lowercase().as_str() {
+            "" | "0" | "off" => Some(0.0),
+            "simple" | "mini" | "small" => Some(1.0),
+            "1" | "2" | "on" | "full" | "advanced" => Some(2.0),
+            _ => None,
+        },
     };
     match value {
         Some(v) => Some((text.trim().to_owned(), v)),
@@ -319,6 +326,7 @@ fn ours(target: Target, value: Option<f64>) {
         Target::Hdr => larp_gpu::hdr::ask_hdr(value.is_some_and(|v| v >= 0.5)),
         Target::CrowdDensity => crate::population::set_crowd(value.map(|v| v as f32)),
         Target::TrafficDensity => crate::population::set_traffic(value.map(|v| v as f32)),
+        Target::PerfOverlay => larp_gpu::overlay::perf::set(larp_gpu::overlay::perf::Size::of(value.unwrap_or(0.0) as u32)),
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
     }
 }
@@ -340,6 +348,7 @@ fn ours_status(target: Target) -> String {
         Target::TrafficDensity => crate::population::traffic_status(),
         Target::FirstPerson
         | Target::ScreenEffect(_)
+        | Target::PerfOverlay
         | Target::DrawScale
         | Target::Field { .. }
         | Target::OutputSize { .. } => String::new(),
@@ -924,7 +933,8 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::Hdr
             | Target::DrawScale
             | Target::CrowdDensity
-            | Target::TrafficDensity => None,
+            | Target::TrafficDensity
+            | Target::PerfOverlay => None,
         }
     }
 }
@@ -959,7 +969,8 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::Hdr
             | Target::DrawScale
             | Target::CrowdDensity
-            | Target::TrafficDensity => {}
+            | Target::TrafficDensity
+            | Target::PerfOverlay => {}
         }
     }
 }
@@ -1528,6 +1539,19 @@ mod tests {
 
     fn is_applied_in(s: &State, text: &str) -> bool {
         s.applied_text == text
+    }
+
+    #[test]
+    fn the_performance_overlay_changes_at_once_both_ways() {
+        use larp_gpu::overlay::perf::{Size, size};
+        let _serial = serial();
+        let mut s = State::new(temp("perf"), "[picture]\nperf_overlay = default\n", vec![opt("perf_overlay")]);
+        for (text, want) in [("simple", Size::Simple), ("advanced", Size::Full), ("simple", Size::Simple), ("off", Size::Off), ("advanced", Size::Full), ("default", Size::Off)] {
+            reload(&mut s, &format!("[picture]\nperf_overlay = {text}\n"));
+            assert_eq!(size(), want, "{text}");
+            assert_eq!(get(&s, "perf_overlay").when(false), When::Now);
+        }
+        assert!(file::default_text().contains("\nperf_overlay = default\n"));
     }
 
     #[test]

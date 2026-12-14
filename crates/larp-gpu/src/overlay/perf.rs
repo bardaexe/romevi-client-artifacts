@@ -9,9 +9,10 @@
 //! process's and the card's memory (the card's as use / the limit of the
 //! kept textures / budget), what of the card's memory each of the layer's
 //! pools holds (`crate::hostmem`), and the host pipelines made and being
-//! made. Toggled with F9 (`larp_hle`'s
-//! gameinput), shown from the start with `LARP_PERF_OVERLAY=1`. The
-//! settings menu, in the middle, shows beside it.
+//! made. Its size is the `perf_overlay` setting (`larp_hle::settings`,
+//! [`set`]: off, simple or advanced, changed while the title runs), or
+//! `LARP_PERF_OVERLAY`; [`toggle`] cycles it (F9 in a build with the
+//! settings menu). The settings menu, in the middle, shows beside it.
 //!
 //! Hidden, a present reads one atomic here. Shown, each of the title's
 //! frames at the host's present notes its time ([`frame`]), and four times a
@@ -52,6 +53,7 @@ fn toggles() -> u32 {
     let start = match std::env::var("LARP_PERF_OVERLAY").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
         "" | "0" | "off" => Size::Off,
         "mini" | "small" | "simple" => Size::Simple,
+        // `1`, `on`, `full`, `advanced` and anything else.
         _ => Size::Full,
     };
     let _ = TOGGLES.compare_exchange(UNREAD, start as u32, Ordering::AcqRel, Ordering::Acquire);
@@ -74,6 +76,43 @@ pub fn toggle() {
         Size::Simple | Size::Full => {
             // Preserve collected frame history when switching Simple -> Full
             // and force an immediate redraw on the next frame.
+            if let Some(s) = held.as_mut() {
+                s.switch_session(next);
+            }
+        }
+    }
+}
+
+/// The panel's size now.
+pub fn size() -> Size {
+    Size::of(toggles())
+}
+
+/// The `TOGGLES` count after `t` that shows `size`: `t` itself when it
+/// does, else the next one of that size.
+fn toggles_for(t: u32, size: Size) -> u32 {
+    t.wrapping_add((size as u32 + 3 - t % 3) % 3)
+}
+
+/// Shows the performance overlay at `size` (hidden with [`Size::Off`]), at
+/// once, as [`toggle`] does: from Simple to Full and back the frames
+/// already counted are kept.
+pub fn set(size: Size) {
+    toggles();
+    let mut held = sampler::lock();
+    let t = TOGGLES.load(Ordering::Acquire);
+    let next = toggles_for(t, size);
+    if next == t {
+        return;
+    }
+    TOGGLES.store(next, Ordering::Release);
+    match size {
+        Size::Off => {
+            *held = None;
+            sampler::clear();
+            super::hide_corner();
+        }
+        Size::Simple | Size::Full => {
             if let Some(s) = held.as_mut() {
                 s.switch_session(next);
             }
@@ -298,6 +337,27 @@ pub(super) fn frame_lows(times: impl ExactSizeIterator<Item = f32>) -> Option<[f
         tail[..tenth].iter().sum::<f32>() / tenth as f32,
         tail[0],
     ])
+}
+
+#[cfg(test)]
+#[test]
+fn set_shows_each_size_and_counts_on() {
+    for t in [0u32, 1, 2, 3, 7, 1000] {
+        for size in [Size::Off, Size::Simple, Size::Full] {
+            let next = toggles_for(t, size);
+            assert_eq!(Size::of(next), size, "{t} {size:?}");
+            assert!(next >= t && next - t < 3, "{t} {size:?}");
+            assert_eq!(next == t, Size::of(t) == size);
+        }
+    }
+    set(Size::Simple);
+    assert_eq!(size(), Size::Simple);
+    set(Size::Full);
+    assert_eq!(size(), Size::Full);
+    set(Size::Off);
+    assert_eq!(size(), Size::Off);
+    set(Size::Off);
+    assert_eq!(size(), Size::Off);
 }
 
 #[cfg(test)]

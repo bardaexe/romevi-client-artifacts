@@ -73,6 +73,9 @@ pub enum Target {
     CrowdDensity,
     /// Live road & parked vehicle traffic density multiplier (`larp_hle::population`).
     TrafficDensity,
+    /// The performance overlay's size (`larp_gpu::overlay::perf`): 0 off,
+    /// 1 simple, 2 advanced.
+    PerfOverlay,
 }
 
 impl Target {
@@ -96,6 +99,7 @@ impl Target {
             Target::DisplayMode => Some("borderless"),
             Target::Hdr => Some("off"),
             Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity => Some("100%"),
+            Target::PerfOverlay => Some("off"),
         }
     }
 
@@ -118,7 +122,8 @@ impl Target {
             | Target::DisplayMode
             | Target::Hdr
             | Target::CrowdDensity
-            | Target::TrafficDensity => false,
+            | Target::TrafficDensity
+            | Target::PerfOverlay => false,
         }
     }
 }
@@ -508,7 +513,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "texture_detail",
         page: Page::Picture,
         label: "Texture detail",
-        about: "Streamed textures one or two levels coarser than the title asks for, at every distance: each level down takes about three quarters off the nearest textures' memory on the card. For a card whose memory fills (the VRAM row of the panel, F9).",
+        about: "Streamed textures one or two levels coarser than the title asks for, at every distance: each level down takes about three quarters off the nearest textures' memory on the card. For a card whose memory fills (the VRAM row of the performance overlay, advanced).",
         target: Target::TextureDetail,
         choices: &[c("full", 0.0), c("1 level down", 1.0), c("2 levels down", 2.0)],
         when: When::Now,
@@ -701,6 +706,16 @@ pub const SETTINGS: &[Setting] = &[
         when: When::Reset,
         env: None,
     },
+    Setting {
+        key: "perf_overlay",
+        page: Page::Picture,
+        label: "Performance overlay",
+        about: "Top left. Simple: frame rate, frame time, 1% low. Advanced: also a graph, 0.1% low, GPU, CPU, memory and pipelines.",
+        target: Target::PerfOverlay,
+        choices: &[c("off", 0.0), c("simple", 1.0), c("advanced", 2.0)],
+        when: When::Now,
+        env: Some("LARP_PERF_OVERLAY"),
+    },
     untested("desired_fps", "Desired frame rate", "A frame rate the title keeps beside the cap; no reader of it was found.", 0x49c, Kind::U32, &[c("30", 30.0), c("40", 40.0), c("60", 60.0)], When::Now),
     untested("directional_shadow_quality", "Sun shadow quality", "Quality of the sun's shadows.", 0x4a0, Kind::I32, QUALITY, When::Reset),
     untested("global_illumination_quality", "Global illumination quality", "Quality of the global illumination.", 0x4a8, Kind::I32, QUALITY, When::Reset),
@@ -831,6 +846,19 @@ mod tests {
         assert_eq!(output_choice(" 2560x1600 "), Some((2560, 1600)));
         assert!(!title_lists(2560, 1600));
         assert_eq!(output_choice("3440x1440"), None);
+    }
+
+    #[test]
+    fn the_performance_overlay_is_a_live_picture_option() {
+        let s = SETTINGS.iter().find(|s| s.key == "perf_overlay").unwrap();
+        assert_eq!(s.target, Target::PerfOverlay);
+        assert_eq!(s.page, Page::Picture);
+        assert_eq!(s.when, When::Now);
+        assert!(!s.target.in_block() && !s.at_launch());
+        assert_eq!(s.target.layer_default(), Some("off"));
+        let texts: Vec<_> = s.choices.iter().map(|c| (c.text, c.value)).collect();
+        assert_eq!(texts, [("off", 0.0), ("simple", 1.0), ("advanced", 2.0)]);
+        assert!(lines(s.about, 74) <= 2, "{}", s.about);
     }
 
     #[test]
