@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Turns a title's image into something the Windows loader maps but does
 //! not run. Pure byte manipulation, so it is testable on any host.
 

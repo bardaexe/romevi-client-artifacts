@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Temporary names for placed buffer views of per-frame memory.
 //!
 //! A compact descriptor record carries a ring slot and epoch. A slot may

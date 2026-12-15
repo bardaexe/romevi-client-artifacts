@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's write-combined heap, committed as it is used.
 //!
 //! The title commits the whole heap at start (`xmem_init_memtype_heaps`,

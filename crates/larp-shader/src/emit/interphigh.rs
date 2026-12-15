@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `LARP_INTERP_HIGH_HALF`: 16-bit pixel interpolation (`v_interp_p2_f16`)
 //! into the HIGH half of its destination register.
 //!

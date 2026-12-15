@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! uw-options.ini: created once next to the dll, never overwritten. Empty or missing entries mean "off".
 use crate::sys::dll_dir;
 

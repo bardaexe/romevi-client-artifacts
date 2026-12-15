@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's culling on the card never runs without its pipelines
 //! (`LARP_CULL_FIRST`, on; `=0` or `=off` disables it). Ported from DILIH's
 //! `DILIH_CULL_FIRST` (`cullwatch`).

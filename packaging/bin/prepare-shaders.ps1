@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Prepares ROME VI's game client's shaders before a launch: translates the game's shaders into the
 # shader cache (its shaders\ folder; the cache is the launcher's folder for the build's channel,
 # ROMEVI_CACHE_DIR, else the package's cache\), and with -Pipelines also builds their Direct3D 12

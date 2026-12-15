@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: whether the constants a list reads in the heap view hold
 //! from its submission until the card has run it.
 //!

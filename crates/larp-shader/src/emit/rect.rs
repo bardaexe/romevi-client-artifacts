@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The geometry shader that completes the console's rectangle lists (list
 //! topology 17, pipeline topology type 19). A rectangle comes as three
 //! vertices, three corners of a screen-aligned rectangle; the hardware

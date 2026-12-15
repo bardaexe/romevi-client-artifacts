@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Virtual drives over host folders: on the console, title storage is a
 //! drive of its own, and titles build paths on that assumption.
 //!

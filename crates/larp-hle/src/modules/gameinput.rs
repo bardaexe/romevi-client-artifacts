@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! `gameinput.dll`: input devices from the host. The title gets two: one
 //! gamepad and the keyboard, both connected from the start to the end.
 //!

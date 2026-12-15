@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Title memory by address, for translated shaders that read and write
 //! through raw 40-bit addresses (`larp_shader::emit::SLOT_MEMORY`: the
 //! title's programs that walk the console's ray-tracing structures, the

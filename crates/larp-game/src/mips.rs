@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Streamed textures' functions that name memory, by build: the title
 //! functions `apps/larp` `mips.rs` replaces whole (each with its first
 //! instructions, compared before the replacement's jump is written), the

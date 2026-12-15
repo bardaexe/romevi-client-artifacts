@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! Host pipelines for title pipelines (decision 0007, step 3): the
 //! title's graphics state with the translated shaders, under a root
 //! signature of our own that the translated shaders' bindings define

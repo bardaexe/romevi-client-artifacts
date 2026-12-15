@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `LARP_DEFER_LISTS=auto`: whether threads of ours translate the lists
 //! written down, chosen by trying both while the title runs.
 //!

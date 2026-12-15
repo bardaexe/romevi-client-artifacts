@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use super::*;
 use crate::{barriers, copyback, hostmem::Pool, regions, shadow, wcheap};
 use windows::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};

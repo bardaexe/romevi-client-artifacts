@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Raw byte offsets of PE32+ header fields, for code that patches images.
 //!
 //! All offsets are relative to the start of the structure named in the

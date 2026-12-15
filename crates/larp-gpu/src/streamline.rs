@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! NVIDIA Streamline (`sl.interposer.dll` and its plugins): DLSS frame
 //! generation, generated, presented and paced by Streamline itself, with
 //! Reflex through Streamline as DLSS-G requires. It is how the layer does

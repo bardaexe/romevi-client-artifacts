@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Mip streaming's functions that name memory, replaced whole.
 //!
 //! The title kept the address of a range of its memory where a texture's

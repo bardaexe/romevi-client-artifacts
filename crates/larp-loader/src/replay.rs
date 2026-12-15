@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A title function run again for threads the title was not built for.
 //!
 //! The title keeps a copy of its render state per recording thread ("slot")

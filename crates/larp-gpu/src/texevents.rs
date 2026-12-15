@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Textures driven by the title's events: placed views, and texture
 //! objects the title fills. Textures the host writes hold what the host
 //! wrote (`crate::texture`), but for a lock of the title's that writes one

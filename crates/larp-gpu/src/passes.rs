@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! What ends the host's render passes, counted (diagnostics).
 //!
 //! vkd3d-proton records a list's draws into a Vulkan render pass that it

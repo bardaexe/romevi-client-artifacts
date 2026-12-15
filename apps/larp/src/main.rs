@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `larp`: the command-line front end.
 //!
 //! Every command reads the user's own files and writes only to stdout or to

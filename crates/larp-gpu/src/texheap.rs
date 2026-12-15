@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host textures for the textures the title places, cut from heaps that
 //! stay.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Win32 declarations and small helpers shared by the modules.
 #![allow(unsafe_code, non_snake_case, dead_code)]
 use std::ffi::c_void;

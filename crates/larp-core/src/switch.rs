@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! On/off switches, and variables that take one of a few words, read from
 //! the environment.
 //!

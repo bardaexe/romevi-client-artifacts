@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The layer's allocator of streamed memory, in place of the title's pager.
 //!
 //! **What it replaces.** The title's pager hands streamed resources

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Read-only analysis of PE32+ (x86-64) images and COFF import libraries.
 //!
 //! Xbox Series X|S titles are ordinary x86-64 PE32+ images (the console CPU

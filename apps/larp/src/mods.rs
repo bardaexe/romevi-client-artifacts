@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! Native mods: every `.dll` and `.asi` in the `mods` folder beside
 //! `vodka.exe` (and in `LARP_MODS_DIR`, when set) is loaded before the title
 //! starts. Ported from LarpCity's `apps/larp/src/mods.rs` (the `mods\`

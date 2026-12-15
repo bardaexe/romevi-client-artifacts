@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host objects made, counted by who asked: one line beside the frame line,
 //! in every build.
 //!

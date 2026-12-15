@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Loops that count to a literal: a loop whose one back edge is taken on a
 //! compare of a counter with a constant, where the counter starts at a
 //! constant and is stepped by a constant once a pass, ends after a number

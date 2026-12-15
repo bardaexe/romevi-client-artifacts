@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Optional versioned bitmap callback. All layout and actions remain external.
 use std::sync::{Mutex,OnceLock,atomic::{AtomicBool,AtomicI32,Ordering}};
 #[repr(C)]

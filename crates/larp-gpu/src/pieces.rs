@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Buffers of streamed memory on the card: pieces of the layer's own
 //! buffers, named by addresses of the layer's.
 //!

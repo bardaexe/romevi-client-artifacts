@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host descriptor heaps behind the title's shader-visible heaps (decision
 //! 0007, step 3). A view heap holds the title's slots in the title's order
 //! (slot `i` made from what the title wrote at slot `i`, when it writes it:

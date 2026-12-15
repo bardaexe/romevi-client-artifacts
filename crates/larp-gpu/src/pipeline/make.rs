@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host pipelines are made by workers, from the start on: every pipeline
 //! the list of an earlier run names ([`listed`], `super::created`) and
 //! every one the title creates is queued at once, and the title is kept at

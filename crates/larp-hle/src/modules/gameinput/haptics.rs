@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! DualSense haptics (`LARP_DS_HAPTICS`, default on when a PlayStation
 //! controller is detected; `0` disables): the PS5 build's haptic sounds,
 //! played on the controller's actuators. Ported from lobomfz/VIctory-xmem#273

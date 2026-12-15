@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! More recording threads than the build has: what the layer changes in the
 //! title for it, for one exact executable. The mechanism and the order are
 //! in `apps/larp` `subrender.rs`.

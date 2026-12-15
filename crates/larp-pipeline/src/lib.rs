@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Offline conversion of the user's game data into host formats.
 //!
 //! Everything here runs on the user's machine, reads the user's files and

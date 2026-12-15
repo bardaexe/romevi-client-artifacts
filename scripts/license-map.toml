@@ -1,0 +1,20 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Which license each file of this repository is under: the root LICENSE.md in a form
+# scripts/check-licenses.py reads. Every path is under the GNU General Public License, version
+# 3 or later; the vendored libraries keep their own licenses and headers.
+
+default = "GPL-3.0-or-later"
+copyright = "Copyright (c) 2026 ROME VI and the ROME VI contributors."
+
+# Files with these extensions carry an SPDX-License-Identifier line in their first lines. The
+# replacement shaders (shaders/) are left as they are, so their compiled form and the shader
+# cache do not change; the root LICENSE.md covers them, and every other file.
+headers = ["rs", "py", "ps1", "sh"]
+
+# Vendored libraries under their own licenses (LICENSE.md, section 2).
+skip = [
+    "crates/larp-gpu/d3d12ma/**",
+    "third-party/**",
+]

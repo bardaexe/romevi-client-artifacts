@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host-only ABI: no networking, Lua, game offsets or Rust-owned data in CND.
 #[repr(C)]
 #[derive(Clone,Copy,Debug)]

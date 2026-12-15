@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The console's audio decoder (`xapu.dll`): Opus packets in, float PCM out.
 //!
 //! A title connects once for one kind of processing, gets a block of memory

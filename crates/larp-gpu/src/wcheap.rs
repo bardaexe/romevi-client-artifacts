@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's write-combined heap: a buffer there is final from the end
 //! of a write of the title's to the next one. The mechanism is
 //! `crate::finals` (class [`Class::WcHeap`]); this module holds what the

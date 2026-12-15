@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A small writer of AS3 bytecode (ABC, as a `DoABC` tag of a UI movie
 //! carries it): enough to define classes with slots, methods and
 //! constructors, whose code the caller assembles with [`Code`].

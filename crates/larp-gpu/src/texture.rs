@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host copies of the title's textures beside the statements that fill
 //! them (`crate::texevents`, `crate::mips`): what the host GPU writes into
 //! them by a copy or resolve ([`host_written`]), the copy that brings a

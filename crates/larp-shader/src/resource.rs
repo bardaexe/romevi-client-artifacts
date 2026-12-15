@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Resource tracking (decision 0003): where each descriptor a program uses
 //! comes from, in terms of the root signature.
 //!

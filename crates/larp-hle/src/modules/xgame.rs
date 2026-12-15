@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's own id (from its manifest), which runtime areas exist, and
 //! game invites and events. Offline no invite arrives and events go
 //! nowhere.

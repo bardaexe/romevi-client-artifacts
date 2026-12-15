@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Every pipeline the title creates, kept on disk as the title described
 //! it with the containers of its shaders, so that the next start can make
 //! the host pipeline of each before the title creates it (`make::listed`).

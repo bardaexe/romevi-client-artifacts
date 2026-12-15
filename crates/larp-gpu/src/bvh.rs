@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The console's ray-tracing structure builder (`XboxBvhBuilder.dll`) at its API boundary:
 //! the title's calls into it, hooked at the title's imports (`apps/larp` places them), and
 //! the two title functions every block of structure memory comes from and goes back through

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Operand fields of GFX10 instructions, by encoding.
 //!
 //! Layouts follow AMD's RDNA ISA reference. Register ranges carry their size

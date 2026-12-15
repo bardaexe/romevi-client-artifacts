@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The memory the layer takes on the host device, by pool: what each pool
 //! holds now, in every build, for a log line ([`second`]) and the
 //! performance panel (`crate::overlay::perf`).

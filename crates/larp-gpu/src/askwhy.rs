@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: why the refreshes of host copies ask what was written
 //! (`LARP_ASK_WHY=1`, diagnostics builds; off by default). Nothing here
 //! changes what the layer does.

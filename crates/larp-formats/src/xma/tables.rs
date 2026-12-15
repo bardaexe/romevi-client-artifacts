@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Huffman and level tables of the WMA Pro bitstream that XMA2 frames use,
 //! converted from FFmpeg's `libavcodec/wmaprodata.h` (LGPL-2.1-or-later,
 //! used here under GPL-3.0-or-later as that licence allows). Pairs are

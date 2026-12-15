@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host buffers cut from heaps of ours, for the buffers a frame makes and
 //! lets go.
 //!

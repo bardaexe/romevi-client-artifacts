@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Microsoft's Agility SDK runtime for the host device.
 //!
 //! The D3D12 loader reads two data exports of the program,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's reservations of memory, with the labels the title gave them.
 //!
 //! On the console every reservation says who may touch the memory:

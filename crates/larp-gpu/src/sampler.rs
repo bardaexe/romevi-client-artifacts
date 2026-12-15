@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Samplers as the host describes them, from the console's sampler
 //! description (`CreateSamplerX`), which names the hardware's sampler
 //! fields. (Immediate samplers in shader code come decoded with the

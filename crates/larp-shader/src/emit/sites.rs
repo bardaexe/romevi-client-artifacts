@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host ray queries in place of the console compiler's inlined structure walks.
 //!
 //! The title's trace programs are D3D12 inline ray tracing compiled for the console: each

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! Mouse and keyboard as a pad, from `bindings.ini` (`LARP_MNK_BINDINGS`,
 //! the file's path; unset or a file that does not read: off). Ported from
 //! Darner's `mnk.rs` (v2026.12.04.01): keys and mouse buttons press the

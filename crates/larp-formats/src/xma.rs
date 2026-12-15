@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! XMA2, the console's hardware audio codec: mono or stereo WMA Pro frames of
 //! 512 samples per channel, packed into 2048-byte packets.
 //!

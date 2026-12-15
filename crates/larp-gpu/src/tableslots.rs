@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: the view slots a material's texture-index table names, by
 //! what the title's record of each slot names when the title hands the
 //! table to the card.

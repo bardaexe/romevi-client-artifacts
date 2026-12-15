@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The host's two queues. The title has one graphics queue and four
 //! compute queues, ordered against each other only by its own fences (its
 //! value waits and bottom-of-pipe writes, and its queue fences). Its

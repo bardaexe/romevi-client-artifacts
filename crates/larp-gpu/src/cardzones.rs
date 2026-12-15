@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Where the card's time goes: as zones in the profiler (builds that are
 //! its client, `larp_tracy::ON`), and in any build with
 //! `LARP_CARD_TIMES` set as sums by what ran, printed with the frame

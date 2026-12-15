@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Jump threading for uniform diamonds. One arm can set a flag that fixes
 //! the join's next branch. Registers recycled on that arm then never reach
 //! the other successor, even if an ordinary SSA phi joins their values.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Descriptor tables as the title describes them: what a table bound by
 //! address holds, told where the title makes it.
 //!

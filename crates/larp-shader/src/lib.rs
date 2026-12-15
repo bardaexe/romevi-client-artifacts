@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Xbox Series shaders to host shaders.
 //!
 //! An Xbox Series shader is a standard DXBC container ([`dxbc`]). Its `DXIL`

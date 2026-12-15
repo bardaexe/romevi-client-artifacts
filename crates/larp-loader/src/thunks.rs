@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Stubs for imports nobody implements yet.
 //!
 //! Each unresolved import gets 32 bytes of generated code:

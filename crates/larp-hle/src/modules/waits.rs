@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's `Sleep`, passed to the host with the call's place in the
 //! title noted for the frame's waits (`larp_gpu::framewaits`): its
 //! polls sleep where its render thread ends a frame and where one of its

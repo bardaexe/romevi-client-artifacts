@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Written by a script from its scan of the build; the types and what each field
 // means are in `subrender.rs`.
 pub(crate) const TABLES: &[Table] = &[

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Buffer shader resource views by byte offset.
 //!
 //! `ID3D12Device::CreateShaderResourceView` places a buffer view by element

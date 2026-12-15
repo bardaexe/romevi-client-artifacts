@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! XNetworking as an offline console answers it: the network stack is up
 //! (titles wait for that before anything else) but reaches nothing, the
 //! connectivity hint never changes, and the title's security allow list,

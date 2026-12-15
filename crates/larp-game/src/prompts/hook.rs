@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Hands the redrawn icon movie to the title.
 //!
 //! The UI runtime asks one title function, through a pointer, for the address

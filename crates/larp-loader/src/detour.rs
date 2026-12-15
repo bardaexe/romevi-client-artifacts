@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Detours: our code in place of a title function, which stays callable.
 //!
 //! ```text

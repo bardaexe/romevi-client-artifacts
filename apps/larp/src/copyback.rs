@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's functions that make its CPU's view of a texture the card
 //! writes, replaced whole at their boundary, the title's lines in the
 //! title's order, with the texture's readback buffer of the layer's where

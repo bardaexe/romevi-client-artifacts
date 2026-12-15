@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Issue #2806: the shadow-mask atlas of the constant-cost local shadows is
 //! written and read as `round(63 sqrt(v)) << 2 | min(class, 3)` by every
 //! program of it, so that the tiled lighting's byte / 255 reads the

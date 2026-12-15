@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Streamed resources' physical chunks: written once by the loader, final
 //! from their placement to their release. The mechanism is
 //! `crate::finals` (class [`Class::Streamed`]); this module holds what the

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Textures the GPU writes and the title's CPU reads.
 //!
 //! **Readback buffers** ([`buffers`]): one per texture the card writes and

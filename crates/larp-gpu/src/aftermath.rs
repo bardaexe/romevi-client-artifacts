@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! NVIDIA's Aftermath on Windows (`LARP_AFTERMATH=<folder>`): the card
 //! driver's own record of a fault, taken by the program itself.
 //!

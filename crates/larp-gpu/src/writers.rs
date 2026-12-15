@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: who in the title writes the GPU memory we track, and who
 //! binds root views, by call chain, to find the engine code that knows what
 //! it writes and how big its buffers are (hooks there could replace finding

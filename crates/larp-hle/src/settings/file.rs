@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! The settings file: an ini of `key = value` lines under `[section]`
 //! headers, with `;` or `#` comments. Kept as its lines, so that a value
 //! changed from the menu replaces its one line and every comment stays.

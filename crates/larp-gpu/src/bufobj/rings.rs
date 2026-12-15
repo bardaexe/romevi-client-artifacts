@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: the two rings whose write lock stays open while the render
 //! side records and submits (147BE0328, 14AB56208).
 //! At each open of their lock

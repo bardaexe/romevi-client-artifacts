@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 <#
 .SYNOPSIS
 Builds the game client and the framework on this PC and puts them together as a package, the way

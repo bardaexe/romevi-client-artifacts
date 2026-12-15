@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: the textures behind two picture faults, named where the
 //! other lines only total them. Counts
 //! only; nothing here changes what is drawn.

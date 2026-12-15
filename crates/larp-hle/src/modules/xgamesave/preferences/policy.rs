@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Trusted launcher policy for persistent local preferences, separate from saves.
 use std::{fs, path::{Path, PathBuf}, sync::OnceLock};
 

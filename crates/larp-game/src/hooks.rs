@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The hooks we place in the title's own code, by build: where each
 //! function is, what its first instructions are (the signature a detour
 //! checks before it writes, and what it moves), and what the function

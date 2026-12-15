@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! The performance panel, in the output's top left corner
 //! ([`super::show_in_corner`]): the title's frame rate and frame time over
 //! the last second (with the rate frame generation presents at, while it

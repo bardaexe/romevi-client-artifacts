@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The synthetic instructions of [`super::super::sites`](crate::emit::sites) as inline DXIL ray queries
 //! (`AllocateRayQuery`, `TraceRayInline`, `Proceed`, `CommittedStatus`), and the counting
 //! of the sites with a candidate body (diagnostics builds).

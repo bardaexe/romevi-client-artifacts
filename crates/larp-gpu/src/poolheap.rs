@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's alias pool on the host: its resources' host copies share
 //! memory where the title has them share physical pages.
 //!

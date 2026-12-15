@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! NVIDIA DLSS or AMD FSR in place of the title's FidelityFX upscaler
 //! (on by default; `LARP_UPSCALER=off` leaves the title as it is).
 //!

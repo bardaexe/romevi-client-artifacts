@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Revisit large read-only shadows that fell back to system memory
 //! under the VRAM placement line or the shadow pools' caps.
 

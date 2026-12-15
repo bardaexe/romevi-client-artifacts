@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A console without a network cable: the title reaches loopback only.
 //!
 //! Every way out of Winsock and WinHTTP a title can import or look up by

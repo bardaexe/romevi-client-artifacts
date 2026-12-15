@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A DXIL module and its LLVM 3.7 bitcode, written with unabbreviated
 //! records only (the format DXIL fixes; codes from LLVM's `LLVMBitCodes.h`).
 //!

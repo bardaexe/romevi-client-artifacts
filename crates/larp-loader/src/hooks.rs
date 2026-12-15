@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Per-build addresses in known title builds.
 //!
 //! Only per-build offsets live here (nothing of the title

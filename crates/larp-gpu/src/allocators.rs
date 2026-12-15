@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The host's command allocators, shared by the lists a thread records one
 //! after another in a frame.
 //!

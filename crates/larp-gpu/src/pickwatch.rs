@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics, `LARP_WATCH_PICKS`: what the view-heap slots a program
 //! picks by an index hold when its draws are recorded, said when it changes.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Query heaps, and the title's occlusion queries on the host GPU.
 //!
 //! A title heap keeps one answer per query ([`Answers`]). The title's

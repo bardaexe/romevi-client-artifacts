@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! AMD FSR frame generation: the second of [`crate::dlssfg`]'s two
 //! generators, through AMD's runtime ([`crate::ffx`]), which runs the newest
 //! version the card has (FSR 4's frame generation on the cards that have

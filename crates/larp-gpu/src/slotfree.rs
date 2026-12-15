@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's view slots go back to its pool only when no list in flight
 //! can name them, and their host slots keep what they showed until then.
 //!

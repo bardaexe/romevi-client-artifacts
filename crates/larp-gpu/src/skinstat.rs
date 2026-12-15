@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: the peds' sun-tan textures as a run shows them.
 //!
 //! The title keeps a pool of two 256x256 R10G10B10A2 textures with

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Scaleform GFx movies: the `GFX` container around a SWF tag stream.
 //!
 //! Reads an uncompressed movie's shapes, sprites, placements and class

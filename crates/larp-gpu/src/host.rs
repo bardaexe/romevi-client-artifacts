@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! The host GPU: one D3D12 device, two queues (`crate::queues`: the title's
 //! graphics queue and the layer's own work on one, the title's compute
 //! queues on the other), and a window to present on.

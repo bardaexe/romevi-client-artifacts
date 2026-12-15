@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // GFX10 opcode names, generated from Mesa's src/amd/compiler/aco_opcodes.py
 // (tag mesa-22.3.0, GFX10 column), which carries this notice:
 //

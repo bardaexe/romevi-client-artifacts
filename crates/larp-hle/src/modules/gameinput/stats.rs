@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Counts of input's way through the layer, two debug lines per report
 //! (`larp_gpu::on_every_report`): the title's reading calls per
 //! device and frame, what the gamepad readings it got were (age, how far

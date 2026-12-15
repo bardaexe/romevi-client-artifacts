@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host ray-tracing structures, the only ones the title's structures are made as.
 //!
 //! The title builds its structures through `XboxBvhBuilder.dll` ([`crate::bvh`] hooks the

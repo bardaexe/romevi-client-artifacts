@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The keyboard's stand-in gamepad: which key drives each gamepad control.
 //!
 //! Input reads the keys through it, and anything that shows a control to

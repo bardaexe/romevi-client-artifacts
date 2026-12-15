@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Trims cold NVIDIA DXCache mappings from the Windows working set.
 
 use std::sync::Once;

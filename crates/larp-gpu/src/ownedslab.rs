@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host copies of memory the GPU owns outside the title's alias pool
 //! (`crate::shadow`'s owned copies), placed in heaps shared by many.
 //!

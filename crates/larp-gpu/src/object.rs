@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! What every console graphics object starts with: a function table
 //! pointer, bookkeeping bits and a reference count. Tables begin with
 //! IUnknown's three slots. Our objects are static and never destroyed.

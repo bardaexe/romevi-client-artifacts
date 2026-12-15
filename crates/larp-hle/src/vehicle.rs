@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Vehicle seat detection, camera auto-center hold (`auto` / `off` / `on`),
 //! and Cinematic Camera detection for mouse and keyboard on retail build
 //! 1.0.2.1 (`b99f876b`, RVAs from preferred base `0x140000000`).

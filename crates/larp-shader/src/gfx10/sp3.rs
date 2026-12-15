@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Instruction text in AMD's SP3 assembly syntax.
 
 use std::fmt::{self, Display, Write};

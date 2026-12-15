@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Which of the host's processors the title runs on.
 //!
 //! The console is uniform: eight cores of one kind with two hardware

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Overrides of shared Windows APIs whose console meaning differs.
 //!
 //! Only the differences live here; everything else passes through to the

@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 <#
 .SYNOPSIS
 Tests packaging\bin\launch.ps1 without the game: what each options.ini key sets, that an unknown

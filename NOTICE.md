@@ -1,0 +1,123 @@
+# ROME VI game runtime: notices and credits
+
+Copyright (c) 2026 ROME VI and the ROME VI contributors, for ROME VI's changes. The runtime
+itself is the work of the VODKA, larp and earlier authors credited below.
+
+ROME VI (Rage Online Modding Engine VI) is not affiliated with, approved or endorsed by the
+publisher of the game it works with. All game names and marks belong to their owners.
+
+This file is shipped inside every game client package.
+
+## License of this component
+
+Every path in this repository is under the GNU General Public License, version 3 or later
+(`LICENSE`, the map in `LICENSE.md`, and `ADDITIONAL-TERMS.md` for ROME VI's changes), except
+the vendored libraries listed below, which keep their own licenses. The complete source of
+every published build is in this repository at the tag of that build; the package's
+`SOURCE.txt` names the commits.
+
+## Where this runtime comes from
+
+This repository is a port of **VODKA** by skuza and contributors
+(https://github.com/skuza-oss/vodka), version 0.5.5 (commit `8c65543`), later versions as
+merged, with ROME VI's host integration added. VODKA is a fork of **larp** (CNF build). VODKA's
+own README is kept in `docs/UPSTREAM-README.md`.
+
+| Project and authors | What is used | License |
+|---|---|---|
+| **VODKA** by skuza and contributors, https://github.com/skuza-oss/vodka | The code base this runtime is a port of | GPL-3.0-or-later |
+| **larp** (CNF build) and its contributors | VODKA's own base | GPL-3.0-or-later |
+| **AutumnSoftwares** | The first import of the host port into this repository (7 December 2026) | GPL-3.0-or-later |
+| **ROME VI and the ROME VI contributors** | The host integration and the changes listed below | GPL-3.0-or-later |
+
+## VODKA's credits
+
+Copied unchanged from VODKA's README (`docs/UPSTREAM-README.md`, "License and credits"):
+
+VODKA is licensed under **GPL-3.0-or-later**. Third-party source retains its upstream notices. Publish each binary release alongside equivalent access to the complete corresponding source for that exact build at no additional charge, including its build scripts, shader sources, and launcher sources when applicable. See [LICENSE](LICENSE) and [GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6).
+
+- **VIctory**, by Marvisak and contributors, provides the original Xbox Series compatibility layer. [VIctory](https://github.com/Marvisak/VIctory).
+- **XCL**, by ivall and contributors, served as a reference for title behavior. The resulting fixes were written in VIctory's code. [XCL](https://github.com/ivall/xcl).
+- **Darner**, by TrustNo1 and contributors, provided mouse and keyboard bindings, 1:1 mouse look, map and menu hooks, and post-processing shader/hook strips (`depth_of_field`, `vignette`, `aim_vignette`, `dark_edges`, originally by way of VIda and ZiZc3's VI-Patch) ported from `v2026.12.04.01`. Darner also provided the benchmark baseline. [Darner](https://git.gtahub.st/TrustNo1/Darner).
+- **larp (CNF build)** and its contributors provided the direct source base for this fork. [CNF-larp-GTA-6](https://github.com/roystonfernz21/CNF-larp-GTA-6).
+- **Community Enhanced larp** (`gamingwithhomie/larp`) and its contributors provided several ported correctness, stability, performance, and screen-effect toggles (save recovery, indirect-record validation, BC7 dictionary decoding, GPU buffer sync/readback, `Wait32BitValueX` mask, Chapter 1 hang fix, upload deduplication, VRAM/RT/query optimizations, and PR #591 screen-effect wiring). [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
+- **VI-Ultrawide**, by outcome, provides ultrawide and any-resolution support with a scaled HUD (v0.1.9, built in as `crates/larp-ultrawide`). [outcome/VI-Ultrawide](https://github.com/outcome/VI-Ultrawide).
+- **Universal MFG-Unlocker** (`dashdogy/MFG-Unlocker`), downloaded on demand with pinned SHA-256 verification by the launcher and `scripts/get-runtimes.ps1`, unlocks native Streamline DLSS Frame Generation on RTX 20/30/40 GPUs. [dashdogy/MFG-Unlocker](https://github.com/dashdogy/MFG-Unlocker).
+- **OceanDrive**, by SpaYco and contributors (GPL-3.0), provided async depth-tested geometry / depth-only / shadow / quad-mask PSO compilation, slow PSO stall diagnostics, Series S native TAAU upscaler fallback, and automatic NVIDIA shader-heap profile setup. [OceanDrive](https://oceanport.site/SpaYco/OceanDrive).
+- **Upstream `larpcity/larp`** contributors (GPL-3.0-or-later) provided dozens of ported CPU/GPU/DXR/shader/correctness improvements integrated across `v0.3.0`–`v0.4.0` (including `#930`, `#1017`, `#1092`, `#1127`, `#1140`, `#1400`, `#1403`, `#1418`, `#1432`, `#1436`, `#1437`, `#1444`, `#1447`, `#1459`, `#1465`, `#1477`, `#1526`, `#1549`, `#1585`, `#1640`, `#1679`, `#1684`, `#1700`, `#1712`, `#1713`, `#1716`, `#1717`, `#1719`, `#1735`, `#1755`, `#1769`, `#1774`, `#1818`, `#1820`, `#1837`, `#1860`, `#1864`, `#1874`, `#1965`, `#2458`, `#3096`, `#3121`, `#3145`, `#3251`, `#3531`). [larpcity/larp](https://github.com/larpcity/larp).
+- **GIMZZY** (`GimzzyLarpSrcV3.0.0`, GPL-3.0-or-later) provided the audio crackling fix suite (MMCSS `"Pro Audio"` + `THREAD_PRIORITY_TIME_CRITICAL`, x86_64 MXCSR FTZ+DAZ denormal flushing, 60 ms XMA decoded-ahead lead buffer, pooled XMA/Opus buffers, non-blocking refill, 50 ms dry-hold), RAM/VRAM leak & settle-hitch cures (`drivercache` NVIDIA DXCache working-set trimmer, `sweepfree`, `cardwait`, placed-view shape ring & descriptor normalization), GPU overlap/RT improvements (`sendprep`, `placeline`, `cullfirst`, `LARP_RT_FAST_TRACE`), and `larp-shader` passes (`meshexact`, `interphigh`, `f16native`).
+- **DropItLikeItsHot** (`RicerBoy/DropItLikeItsHot`, GPL-3.0-or-later), **MiniXS** (`Androtim/MiniXS`, GPL-3.0-or-later), and **Boxon** (`CaullenOmdahl/Boxon`, GPL-3.0-or-later) provided `LARP_FILLED_LEVELS` (`#764`), the `descriptor::remake` / `with_host_or_pending` fixes (`#469`/`#471`), 64-way address-striped `watch.rs` + 4 KiB dirty tracking + 2 MiB `cold_skip` + hybrid `frame.rs` spin-sleep + dynamic MMCSS `"Games"` worker boost (`MiniXS #482`).
+
+## Vendored libraries
+
+| Library | Where | License |
+|---|---|---|
+| D3D12 Memory Allocator, Copyright (c) 2019-2026 Advanced Micro Devices, Inc. | `crates/larp-gpu/d3d12ma/` | MIT (`LICENSE.txt`, `NOTICES.txt` beside it; shipped in `licenses/`) |
+| libdeflate 1.27, Copyright 2016 Eric Biggers, Copyright 2024 Google LLC | `third-party/libdeflate-1.27/` | MIT (`COPYING`) |
+| Opus 1.5.2, Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic and others | `third-party/opus-1.5.2/` | BSD-3-Clause (`COPYING`) |
+| VI-Ultrawide v0.1.9 by outcome | `crates/larp-ultrawide/` | As upstream states; `CREDITS.txt` kept and shipped |
+| The Rust libraries in `Cargo.lock` | Built into the program | Their own licenses: `THIRD-PARTY-LICENSES` in each package (generated at build time by `cargo about`) |
+
+Not in this repository, downloaded at install by `scripts/get-runtimes.ps1` with pinned
+hashes, each with its license file beside it: Direct3D 12 Agility SDK, DLSS, Streamline,
+FidelityFX, XeSS, SDL3 (Zlib), Universal MFG-Unlocker (MIT).
+
+## ROME VI's changes
+
+Each changed file says so in its first lines ("Changed by the ROME VI contributors, 2026"); the
+files ROME VI added carry its copyright line. What each change does is in `README.md` ("What
+ROME VI adds to VODKA") and `docs/UPDATING-BASE.md`.
+
+Files of VODKA changed by ROME VI:
+
+- `apps/larp/src/hooks.rs`
+- `apps/larp/src/mods.rs`
+- `apps/larp/src/run.rs`
+- `apps/larp/src/weather.rs`
+- `crates/larp-game/src/settings.rs`
+- `crates/larp-gpu/src/dlssfg.rs`
+- `crates/larp-gpu/src/draw.rs`
+- `crates/larp-gpu/src/host.rs`
+- `crates/larp-gpu/src/lib.rs`
+- `crates/larp-gpu/src/overlay.rs`
+- `crates/larp-gpu/src/overlay/perf.rs`
+- `crates/larp-gpu/src/pipeline.rs`
+- `crates/larp-gpu/src/pipeline/host.rs`
+- `crates/larp-gpu/src/shader_cache.rs`
+- `crates/larp-hle/src/lib.rs`
+- `crates/larp-hle/src/modules/gameinput.rs`
+- `crates/larp-hle/src/modules/gameinput/mnk.rs`
+- `crates/larp-hle/src/modules/xgamesave.rs`
+- `crates/larp-hle/src/mouselook.rs`
+- `crates/larp-hle/src/runtime.rs`
+- `crates/larp-hle/src/settings.rs`
+- `crates/larp-hle/src/settings/file.rs`
+- `crates/larp-hle/src/settings/menu.rs`
+- `crates/larp-loader/src/callhook.rs`
+- `scripts/get-runtimes.ps1`
+
+Files added by ROME VI (and, for the first host port, AutumnSoftwares):
+
+- `crates/larp-gpu/src/overlay/bitmap.rs`
+- `crates/larp-gpu/src/pipeline/held.rs`
+- `crates/larp-gpu/src/present_hook.rs`
+- `crates/larp-hle/src/modules/xgamesave/preferences.rs`
+- `crates/larp-hle/src/modules/xgamesave/preferences/policy.rs`
+- `crates/larp-hle/src/romevi_host.rs`
+- `crates/larp-hle/src/romevi_host/abi.rs`
+- `crates/larp-hle/src/romevi_host/input_hook.rs`
+- `crates/larp-hle/src/romevi_host/storage.rs`
+- `crates/larp-hle/src/romevi_host/storage/preferences.rs`
+- `crates/larp-hle/src/romevi_host/ui.rs`
+- `crates/larp-hle/src/romevi_host/ui/bitmap.rs`
+- `crates/larp-hle/src/romevi_host/ui/keyboard.rs`
+- `crates/larp-hle/src/settings/watch.rs`
+- `packaging/bin/launch.ps1`
+- `packaging/bin/prepare-shaders.ps1`
+- `scripts/last-tag.sh`
+- `scripts/next-build.py`
+- `scripts/package-local.ps1`
+- `scripts/publish-to-portal.py`
+- `scripts/release-notes.py`
+- `scripts/test-launch.ps1`
+- `scripts/test_next_build.py`

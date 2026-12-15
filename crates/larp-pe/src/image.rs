@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use object::LittleEndian as LE;
 use object::Object;
 use object::pe::{self, ImageNtHeaders64};

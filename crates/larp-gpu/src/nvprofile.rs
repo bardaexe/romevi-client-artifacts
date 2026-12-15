@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The NVIDIA driver's shader heap setting for this program, written by
 //! the program itself.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The spilled user-data table of a compute program.
 //!
 //! A compute program has as many user SGPRs as `COMPUTE_PGM_RSRC2` says. A

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Descriptor heaps: zeroed memory, with handles that are plain addresses
 //! (CPU and GPU alike, as on the console).
 //!

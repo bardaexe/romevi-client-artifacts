@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's graphics heap as one buffer in the card's memory, fed from
 //! title memory at the moments the title states a range of it written.
 //!

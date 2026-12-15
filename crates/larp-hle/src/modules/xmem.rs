@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `xmem.dll`: console memory, served from host memory. The GPU side works
 //! from CPU addresses (unified memory), so memory types and bandwidth
 //! classes change nothing here; what constrains addresses (alignment,

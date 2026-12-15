@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `LARP_MIP_BIAS`: an opt-in texture LOD bias added to the samplers the title
 //! makes (`CreateSampler` and `CreateSamplerX`), off by default. Unset or
 //! empty: the title's own bias, the descriptor untouched.

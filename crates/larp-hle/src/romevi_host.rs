@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Optional external-framework bootstrap. No multiplayer or Lua implementation.
 use std::{path::Path,sync::{Mutex,OnceLock,atomic::{AtomicBool,Ordering}}};
 use windows_sys::Win32::System::{Diagnostics::Debug::ReadProcessMemory,LibraryLoader::{LoadLibraryW,GetProcAddress},Threading::GetCurrentProcess};

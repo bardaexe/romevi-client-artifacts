@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Live crowd/traffic population scaling (`larp_game::hooks::Population`) for
 //! reducing dense-scene CPU and draw overhead.
 //!

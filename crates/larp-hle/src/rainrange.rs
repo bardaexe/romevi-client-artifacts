@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The rain collision volume's height range, taken with the view it
 //! belongs to.
 //!

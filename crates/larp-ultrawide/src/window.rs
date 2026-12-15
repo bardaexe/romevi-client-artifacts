@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Borderless fullscreen. A watcher finds this process's top-level window and places it on its monitor:
 //! `Fit` keeps the picture's shape (centred, black bars from a backdrop window), `Stretch` fills the monitor.
 #![allow(unsafe_code)]

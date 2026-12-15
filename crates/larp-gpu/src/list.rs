@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Command allocators and command lists.
 //!
 //! The title's inlined code writes packets into a list only while its put

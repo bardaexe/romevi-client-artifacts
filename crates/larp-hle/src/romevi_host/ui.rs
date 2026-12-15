@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Generic bitmap/text and input bridge. Product UI stays in the external DLL.
 use std::sync::{Mutex,OnceLock,atomic::{AtomicBool,Ordering}};
 use larp_gpu::overlay::{self,Band,Panel,Row,Span,Tone};

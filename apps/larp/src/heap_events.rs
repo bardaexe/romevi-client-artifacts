@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's statements that a range of its graphics heap is written,
 //! heard for the heap as a card buffer (`larp_gpu::heapfeed`):
 //! each detour turns its function's

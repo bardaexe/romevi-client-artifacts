@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The console GPU's ray-tracing node test, `image_bvh_intersect_ray` and
 //! `image_bvh64_intersect_ray`: the node formats, the descriptor's bits, and
 //! what the instruction returns for one ray and one node. The emitter

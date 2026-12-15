@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! More recording threads than the title's build has: eight, or what
 //! `LARP_SUBRENDER_WORKERS` asks (6 to 8; 5 leaves the title as it is).
 //!

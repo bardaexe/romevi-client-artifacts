@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Lane pairs: a module written for waves of 64 lanes, rewritten so that every thread carries
 //! two of those lanes, for a host whose waves have 32.
 //!

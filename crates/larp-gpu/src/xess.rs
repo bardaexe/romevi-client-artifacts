@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Intel XeSS super resolution in place of the title's FidelityFX upscaler:
 //! the third answer of [`crate::dlss`], whose entry points pass a context
 //! made for XeSS here. XeSS takes what DLSS takes (colour, depth, motion

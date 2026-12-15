@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Instrumentation for the Tracy profiler, in one place.
 //!
 //! With the `tracy` feature (`larp`'s `tracy`, which turns this crate's

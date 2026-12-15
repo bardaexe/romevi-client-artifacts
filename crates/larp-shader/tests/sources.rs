@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `larp_shader::sources` (part of what identifies the translator, and so
 //! of every kept translation's key) holds every source of the crate but the
 //! data entries of the rules by hash and the files only tests compile, each

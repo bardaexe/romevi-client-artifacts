@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Where the user's files live: each from its environment variable, else
 //! the default.
 

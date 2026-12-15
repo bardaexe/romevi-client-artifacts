@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! HDR10 presentation (`LARP_HDR=1` or `hdr = on` in `settings.ini`): queries
 //! the host display's HDR luminance via `IDXGIOutput6::GetDesc1` for
 //! `XDisplayTryEnableHdrMode` and configures the swap chain color space

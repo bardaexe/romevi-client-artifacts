@@ -1,3 +1,6 @@
+# Copyright (c) 2026 ROME VI and the ROME VI contributors.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Starts ROME VI's game client (bin\larp-multiplayer.exe, the VODKA runtime built with
 # `romevi-required`) in its window and waits for it to end. The ROME VI launcher starts it with
 # its session in the environment (ROMEVI_LAUNCHER_PIPE, ROMEVI_LAUNCHER_SECRET, ROMEVI_SERVER,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's functions that give a buffer object its GPU address or read
 //! one, replaced whole at their boundary, the title's lines in the title's
 //! order, with a piece of the layer's buffers where the title had the

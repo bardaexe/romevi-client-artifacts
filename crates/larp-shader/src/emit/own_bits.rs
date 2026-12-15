@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Wave ORs that only steer a loop over each lane's own bits.
 //!
 //! The title's light loops are "scalarised": the lanes' light masks are ORed over the wave and

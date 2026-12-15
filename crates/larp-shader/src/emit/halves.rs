@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Typed buffer accesses that move 16-bit halves.
 //!
 //! On the console a typed buffer access converts by its view's format, and

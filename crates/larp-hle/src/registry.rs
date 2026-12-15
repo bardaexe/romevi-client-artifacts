@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The table of everything we implement.
 
 use std::sync::LazyLock;

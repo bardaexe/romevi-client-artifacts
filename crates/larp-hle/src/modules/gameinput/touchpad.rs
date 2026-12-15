@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Capacitive touchpad decoding and gesture handling for PlayStation pads
 //! (DualSense / DualSense Edge over USB `0x01` and Bluetooth `0x31`, and
 //! DualShock 4 over USB `0x01` and Bluetooth `0x11`).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Command signatures: the record layout of indirect execution. Kept for
 //! translating it later.
 #![allow(clippy::not_unsafe_ptr_arg_deref)]

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! DLSS Ray Reconstruction (`NVSDK_NGX_Feature_SuperSamplingDenoising = 13`) in place of
 //! DLSS Super Resolution when `LARP_RR=1` or `settings.ini` enables `ray_reconstruction`.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! What our threads are waiting for when the title stops making frames.
 //!
 //! Each thread that waits at one of our locks or conditions notes what it

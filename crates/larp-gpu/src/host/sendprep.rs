@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Split a large immediate title submission at dependency-closed list
 //! boundaries so the GPU can run one group while the CPU prepares the next.
 //! Each group uses the normal late flight path. The title queue and host

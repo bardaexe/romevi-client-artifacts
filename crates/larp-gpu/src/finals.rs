@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Final ranges of title memory: bytes the title said, through one of its
 //! own calls, it will not write until a later call of its own says
 //! otherwise. Host copies take them once per generation and then neither

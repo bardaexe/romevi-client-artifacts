@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! One tracing setup for every binary.
 //!
 //! Filter with `LARP_LOG` (falls back to `RUST_LOG`), e.g.

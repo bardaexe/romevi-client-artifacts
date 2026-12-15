@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: what each host descriptor shows, and the descriptors that
 //! show a host object the host has destroyed.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Scripted gamepad input, `LARP_INPUT_SCRIPT=<path>`: timed steps that
 //! press host pad slot 0's buttons, sticks and triggers, for runs nobody
 //! plays. Slot 0 is then always connected: the script's state on top of the

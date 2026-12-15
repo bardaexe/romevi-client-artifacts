@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `SGD5`: the engine's shader file. Each record holds one shader container,
 //! deflate-packed. The header tables are not decoded yet, so records are
 //! found by their marker and cross-checked by their sizes:

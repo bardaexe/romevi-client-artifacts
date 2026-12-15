@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! AMD FSR in place of the title's FidelityFX upscaler: the second answer
 //! of [`crate::dlss`], whose four entry points pass a context made for FSR
 //! here. The title's descriptions are FidelityFX's public API, the same

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Fills of table constant views done at the list's close, on the thread
 //! that records it, instead of by the submitting thread at submission.
 //! A fill the close does not take stays a step of the submission.

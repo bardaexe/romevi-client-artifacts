@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! COFF import libraries (`.lib`).
 //!
 //! An umbrella import library tells us which DLL provides each API that a

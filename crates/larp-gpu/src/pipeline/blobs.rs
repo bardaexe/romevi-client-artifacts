@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Compiled host pipelines kept on disk, one cached blob each.
 //!
 //! Each host pipeline's own cache, `GetCachedBlob`, is kept in a file of

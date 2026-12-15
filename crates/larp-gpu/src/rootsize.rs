@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The sizes of root views, as the engine has them, and the use of them.
 //!
 //! The title binds a root view by address alone, so a view is taken as all

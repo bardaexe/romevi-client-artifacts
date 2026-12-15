@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's first-person view, which no control of its reaches
 //! (`larp_game::hooks::FirstPerson`): the settings' `first_person`, its
 //! row of the menu, or F7.

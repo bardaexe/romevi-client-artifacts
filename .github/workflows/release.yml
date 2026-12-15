@@ -292,6 +292,23 @@ jobs:
           # bin/runtimes.json: every runtime file with its version, hash and source, for the
           # launcher's runtimes list (verify, repair, the optional installs).
           ./scripts/get-runtimes.ps1 -Manifest package/bin/runtimes.json -Components ($env:RUNTIMES -split ',') -Optional ($env:OPTIONAL_RUNTIMES -split ',')
+      # The licenses of the libraries each program is built with (THIRD-PARTY-LICENSES).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - name: List the libraries' licenses
+        run: |
+          mkdir -p package/licenses
+          cargo about generate --locked -c about.toml -m apps/larp/Cargo.toml --features romevi-required --target x86_64-pc-windows-msvc about.hbs -o package/licenses/THIRD-PARTY-LICENSES-larp-multiplayer.txt
+          # The framework's own list, with its about.toml; a framework commit from before it has none.
+          if [ -f romevi-server/about.toml ]; then
+            (cd romevi-server && for crate in romevi-client romevi-script-plugin; do
+              cargo about generate --locked -c about.toml -m crates/$crate/Cargo.toml --target x86_64-pc-windows-msvc about.hbs -o "../package/licenses/THIRD-PARTY-LICENSES-$crate.txt"
+            done
+            if [ -f target/release/romevi-nui.exe ]; then
+              cargo about generate --locked -c about.toml -m crates/romevi-nui/Cargo.toml --features media --target x86_64-pc-windows-msvc about.hbs -o ../package/licenses/THIRD-PARTY-LICENSES-romevi-nui.txt
+            fi)
+          fi
       - name: Package
         run: |
           out=package
@@ -319,7 +336,25 @@ jobs:
             fi
             cp romevi-server/target/release/romevi-nui.exe "$out/framework/nui/romevi-nui.exe"
           fi
-          cp LICENSE README.md CHANGELOG.md "$out/"
+          cp LICENSE LICENSE.md ADDITIONAL-TERMS.md NOTICE.md README.md CHANGELOG.md "$out/"
+          # The framework's license map, notices and license texts (romevi-server).
+          if [ -f romevi-server/NOTICE.md ]; then
+            cp romevi-server/LICENSE romevi-server/NOTICE.md romevi-server/ADDITIONAL-TERMS.md "$out/framework/"
+            cp -r romevi-server/LICENSES "$out/framework/LICENSES"
+          fi
+          # Where the complete source of this build is (GPL section 6).
+          {
+            echo "ROME VI game client build ${{ needs.version.outputs.version }}: complete source"
+            echo
+            echo "The game runtime (bin/) is free software under the GNU General Public License,"
+            echo "version 3 or later. It was built from:"
+            echo "  romevi-client-artifacts commit $GITHUB_SHA (on VODKA $VODKA_BASE)"
+            echo "The framework (framework/) was built from:"
+            echo "  romevi-server commit $(git -C romevi-server rev-parse HEAD)"
+            echo
+            echo "Both repositories carry a tag for this build. The ROME VI portal's Licenses page,"
+            echo "https://portal.romevi.net/licenses, says where to get them, at no charge."
+          } > "$out/SOURCE.txt"
           cp crates/larp-gpu/d3d12ma/LICENSE.txt "$out/licenses/D3D12MA-LICENSE.txt"
           cp crates/larp-gpu/d3d12ma/NOTICES.txt "$out/licenses/D3D12MA-NOTICES.txt"
           cp crates/larp-ultrawide/CREDITS.txt "$out/licenses/VI-Ultrawide-CREDITS.txt"

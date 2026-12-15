@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Console primitive types the host lacks. A rectangle list gives three
 //! corners per rectangle, the second the one between the other two, and
 //! the hardware adds the fourth at `v0 + v2 - v1` (the title's

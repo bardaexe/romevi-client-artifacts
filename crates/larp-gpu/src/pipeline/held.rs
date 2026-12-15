@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Host pipelines held for host lists that have not run yet (ROME VI).
 //!
 //! A host list that was given a pipeline (`crate::draw::State::bind`) holds

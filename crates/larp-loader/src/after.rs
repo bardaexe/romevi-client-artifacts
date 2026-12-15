@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Something of ours done right after one call in the title's code returns,
 //! whatever the function called takes and returns.
 //!

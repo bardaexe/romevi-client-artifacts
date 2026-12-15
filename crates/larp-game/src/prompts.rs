@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Keyboard key caps or PlayStation symbols in place of the title's Xbox
 //! button pictures.
 //!

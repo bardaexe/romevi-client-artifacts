@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The textures the card writes and the title's CPU reads: a readback
 //! buffer of the layer's per texture, which the title's readers read
 //! directly.

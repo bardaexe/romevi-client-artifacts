@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The display planes of a present, drawn into the window's back buffer.
 //!
 //! The title hands the display one or two planes with each present

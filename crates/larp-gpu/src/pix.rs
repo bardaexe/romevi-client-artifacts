@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! PIX on Windows (`LARP_PIX=1`): Microsoft's capture libraries loaded
 //! before the host device is made.
 //!

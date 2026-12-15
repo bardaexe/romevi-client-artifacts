@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Text translation for the external UI only; title key samples are unchanged.
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyState,GetKeyboardLayout,MapVirtualKeyExW,ToUnicodeEx,MAPVK_VK_TO_VSC_EX};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow,GetWindowThreadProcessId};

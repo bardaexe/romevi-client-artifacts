@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's barrier groups and the layer's own waits on host lists.
 //!
 //! The title records its orderings as barrier groups only (`BarrierX`,

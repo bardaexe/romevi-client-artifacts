@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The settings file watched while the title runs, so that a change the
 //! launcher writes reaches the game without a restart.
 //!

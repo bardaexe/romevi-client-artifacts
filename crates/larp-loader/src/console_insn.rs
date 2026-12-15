@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Instructions of the console's processor that the host's may lack, done in
 //! software.
 //!

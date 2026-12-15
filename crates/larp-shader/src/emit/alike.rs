@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! What every lane of a console wave holds alike, and where the whole wave stands together.
 //!
 //! A console wave64 compute program run as two host waves of 32 is exact only if the two

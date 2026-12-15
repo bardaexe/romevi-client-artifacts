@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Loading a prepared image as a real Windows module and binding it.
 
 use std::collections::HashSet;

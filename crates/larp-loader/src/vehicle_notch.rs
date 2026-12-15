@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The R2 throttle notch in vehicles, ported from the title's PS5 build.
 //!
 //! Both builds keep a per-frame vehicle trigger producer (Xbox `0x140d1b510`)

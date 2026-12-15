@@ -84,7 +84,13 @@ and publishes it on the ROME VI portal's Downloads page:
   licences), built from romevi-server. GStreamer comes from its own
   packages, checked against pinned SHA-256 hashes by romevi-server's
   `scripts/Get-GStreamer.ps1`; only open codecs are shipped, and AAC sound
-  is decoded by Windows.
+  is decoded by Windows;
+- the licenses and credits: `LICENSE` (the GNU General Public License),
+  `LICENSE.md`, `ADDITIONAL-TERMS.md`, `NOTICE.md`, `SOURCE.txt` (the
+  runtime and framework commits of the build), `licenses/` (the vendored
+  libraries' notices and a `THIRD-PARTY-LICENSES` file for each program),
+  and `framework/LICENSE`, `framework/NOTICE.md` and `framework/LICENSES/`
+  for the framework.
 
 VODKA's launcher and updater are not built or shipped, and nothing in the
 package contacts VODKA's update servers. The ROME VI launcher installs and
@@ -107,11 +113,30 @@ and choose that folder: the launcher plays it where it is, so build again and
 press Play again. Nothing is uploaded, and the launcher never changes the
 folder's program files.
 
+Carrying ROME VI onto a newer VODKA: [docs/UPDATING-BASE.md](docs/UPDATING-BASE.md).
+
 ## License
 
-GPL-3.0-or-later, as VODKA and larp: see [LICENSE](LICENSE) and the credits
-in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md). Each binary release is
-to be published with access to the complete corresponding source of that
-build.
+The game runtime is free software under the GNU General Public License,
+version 3 or later, as VODKA and larp are: see [LICENSE](LICENSE) (the
+license text), [LICENSE.md](LICENSE.md) (which paths it covers; the vendored
+libraries keep their own licenses) and [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md)
+(credits kept, changed versions marked, no rights in the ROME VI name for
+ROME VI's own changes). Each binary release is published with the complete
+source of that build: the package's `SOURCE.txt` names the runtime and
+framework commits, tagged in their repositories.
 
-Carrying ROME VI onto a newer VODKA: [docs/UPDATING-BASE.md](docs/UPDATING-BASE.md).
+## Credits
+
+[NOTICE.md](NOTICE.md) credits VODKA, larp and every project VODKA credits
+(copied whole from [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md)), the
+vendored libraries, and lists the files ROME VI changed. Each package also
+has a `THIRD-PARTY-LICENSES` file for the Rust libraries it is built with.
+Contributions are welcome under the same license: see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Trademarks
+
+"ROME VI" and the ROME VI logos are not licensed by the GNU General Public
+License or any other license here. ROME VI is not affiliated with, approved
+or endorsed by the publisher of the game it works with.

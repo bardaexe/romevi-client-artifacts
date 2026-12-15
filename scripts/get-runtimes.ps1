@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 <#
 .SYNOPSIS
 Downloads and verifies the Windows x64 runtimes from their publishers.

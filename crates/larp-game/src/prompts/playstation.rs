@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! PlayStation prompts in place of the title's Xbox button pictures, drawn
 //! here from lines and arcs into the shapes each icon already has (the hook
 //! can redraw an icon's shapes, not add any).

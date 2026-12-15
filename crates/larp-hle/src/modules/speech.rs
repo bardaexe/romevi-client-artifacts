@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Accessibility: speech synthesis for the title's narration. No voice is
 //! installed here, and every stream is valid WAVE audio of no length, so
 //! narration is silent.

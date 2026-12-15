@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Views of a texture in another format. The
 //! title packs light as R9G9B9E5 into R32_UINT textures with compute
 //! shaders and reads them through shader views it places at the textures'

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Optional versioned input hook for a framework that draws over the game
 //! itself (through `larp_gpu::present_hook`). The layer gives it the keys,
 //! the mouse and the wheel before anyone else in each poll; it says whether

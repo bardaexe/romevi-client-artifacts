@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Static samplers given to NVIDIA's Windows driver in one order in every run.
 //!
 //! The driver gives each distinct static sampler a place in a table of the

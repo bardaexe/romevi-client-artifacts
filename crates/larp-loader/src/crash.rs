@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Names the faulting code when title code crashes.
 //!
 //! A vectored handler sees every exception first, so it only prints the

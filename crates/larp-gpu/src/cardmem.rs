@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The card's memory as one budget for the whole layer: what the system
 //! allows, what the layer aims to stay under, and what each pool may be
 //! asked to give up for it.

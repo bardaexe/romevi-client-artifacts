@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Buffers whose card memory follows their use: ray tracing's structure memory and positions'
 //! pool (`crate::rt`) and the buffers of streamed geometry's pieces (`crate::pieces`), named by
 //! addresses that must not change but used in a part of their size.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
+
 //! Dynamic weather progression and seasonal schedule fixes, installed before
 //! the title runs (`larp_game::hooks::Weather`).
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Lighting past 4096 px. The title's lighting tile list packs a 16 px screen tile as `x | y << 8 | flags << 16`, so
 //! x stops at 255 and everything right of 4096 render px is left unlit (a hard dark strip). Bit 8 of x moves into
 //! bit 30 (flags bit 14, which the title neither sets nor tests): entries with x < 256 stay exactly as they were, so a

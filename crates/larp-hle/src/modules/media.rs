@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Media Foundation is the host's (`mfplat.dll` passes through), except for
 //! the source resolver: the host's would fetch `http`, `rtsp` and other
 //! URLs over the network, past `modules::net`. Titles get a proxy that

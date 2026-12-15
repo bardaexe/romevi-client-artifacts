@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Read-only preference bootstrap. This never enumerates or imports Story slots.
 use std::{fs,io::{self,Write},path::{Path,PathBuf}};
 use super::{MANIFEST,container_dir,parse_manifest};

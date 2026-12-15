@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: the pass recorder. For chosen
 //! programs (`LARP_RECORD`), everything an execution reads and writes, on
 //! the card: its textures copied before and after it, its tables' constants

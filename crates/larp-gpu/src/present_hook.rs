@@ -1,3 +1,6 @@
+// Copyright (c) 2026 ROME VI and the ROME VI contributors.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A frame is about to be presented: an optional hook for an external
 //! framework (ROME VI host ABI, `romevi_present_v1`).
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Thread notices for title images. The prepared copies have no entry point
 //! and no TLS callbacks, so the Windows loader tells them nothing when a
 //! thread starts or ends. Our own TLS callback, which Windows calls on every

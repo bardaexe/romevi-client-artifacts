@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! GFX10 machine code: instruction boundaries, encodings and opcodes.
 //!
 //! Instructions are found by following control flow from offset 0, not by a

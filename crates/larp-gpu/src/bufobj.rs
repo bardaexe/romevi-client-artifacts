@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Buffer objects of the write-combined and coherent heaps that the CPU
 //! writes and the GPU only reads ("uploaded").
 //!

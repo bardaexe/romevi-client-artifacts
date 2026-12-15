@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The submit path's zones in the profiler (builds that are its client,
 //! `larp_tracy::ON`; nothing otherwise): the title's queue calls and
 //! present, the frame event wait, the layer's places around a submission

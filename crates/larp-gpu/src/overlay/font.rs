@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The overlay's font: our own glyphs for the printable ASCII characters,
 //! five pixels wide and nine high (seven above the baseline, two below
 //! it), drawn here by hand. `#` is a pixel set; rows top to bottom, split

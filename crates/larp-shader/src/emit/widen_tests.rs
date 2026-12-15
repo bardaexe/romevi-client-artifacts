@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The wave-wide retry ([`super::widen`]) of SCC of a mask operation joined with a scalar test
 //! behind a per-lane skip (`lower.rs`: "SCC of a mask operation ... joined with a scalar
 //! test"), in thread groups of one console wave and of several, with and without a group

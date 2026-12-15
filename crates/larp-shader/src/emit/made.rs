@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! First-lane reads of values made of scalars.
 //!
 //! The console compiler does a wave's scalar float arithmetic in VGPRs: it moves the scalars

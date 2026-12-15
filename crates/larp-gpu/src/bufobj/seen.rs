@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: every buffer creation seen in the two heaps, with what
 //! became of it (registered, or why not), and the asks that find no
 //! registered object named by the creation they fall in (the miss count).

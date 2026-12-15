@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Static data of the title's moved out of its image, with room behind it.
 //!
 //! A table the title's code indexes has the size its build gave it, and its

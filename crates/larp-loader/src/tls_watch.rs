@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! A write watch on three words of the title's thread-local block (the
 //! diagnostics build only). A title job frees a pointer it reads from one of
 //! them and has found a small value there that is no pointer, although the

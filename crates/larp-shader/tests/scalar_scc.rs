@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! SCC of the signed scalar adds (`s_add_i32`, `s_sub_i32`, `s_addk_i32`):
 //! the signed overflow of the operation (GFX10 ISA), which a later
 //! instruction may read like any other SCC.

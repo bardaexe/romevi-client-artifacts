@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 use std::mem::transmute;
 use std::ptr::null;
 use std::sync::atomic::{AtomicU64, Ordering};

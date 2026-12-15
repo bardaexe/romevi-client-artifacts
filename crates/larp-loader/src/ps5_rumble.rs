@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Single-strength rumble with the PS5 build's motor curve.
 //!
 //! The title's pad manager holds two rumble emitters: one with a level per

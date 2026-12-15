@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Static TLS of an executable mapped as a DLL.
 //!
 //! An exe always gets TLS index 0, so title code reaches its thread-local

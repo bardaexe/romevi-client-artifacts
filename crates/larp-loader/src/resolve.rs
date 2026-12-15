@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! How imports get their addresses.
 
 use larp_pe::ImportSymbol;

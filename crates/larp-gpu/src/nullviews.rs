@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: placed texture views that draws read as null.
 //!
 //! A placed texture view (device 0x230, no resource object) gets its host

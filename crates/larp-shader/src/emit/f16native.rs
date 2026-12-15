@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! `LARP_F16_NATIVE`: the console's 16-bit float results, narrowed from the
 //! f32 the lowering computes them in, by a shorter sequence that gives the
 //! same bits as the emulation (`Lower::f16_emulated`) for every input.

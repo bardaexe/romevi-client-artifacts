@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! The title's views of its physical pages, as the runtime maps them
 //! (`larp_hle` xmem: each allocation of physical pages a section, each
 //! mapping a view of consecutive pages of it): which title memory views

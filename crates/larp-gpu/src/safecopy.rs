@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Reads of title memory in place, without a call into the system (x86_64
 //! builds), where we know the pages are readable before touching them.
 //!

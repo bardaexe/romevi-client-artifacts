@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Control-flow structurisation (decision 0003): the program as one lane
 //! runs it, without EXEC.
 //!

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics builds: what the storage requests are and where their time
 //! goes, printed with the GPU side's report every five seconds
 //! (`larp_gpu::on_report`). Requests by kind (zlib, BCPack by BC format,

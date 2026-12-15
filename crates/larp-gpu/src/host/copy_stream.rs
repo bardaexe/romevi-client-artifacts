@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Bypass the copy-span planner when uploads are already disjoint.
 
 use super::{CopySpan, copy_spans};

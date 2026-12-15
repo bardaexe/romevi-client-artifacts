@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Rule #1, enforced at runtime: game-derived data never lands in the repo.
 //!
 //! Everything larp produces from the user's files (converted assets,

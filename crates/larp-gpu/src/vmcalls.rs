@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Diagnostics: our calls into the system's virtual-memory functions (the
 //! write watch, protection changes, queries, reads and writes of our own
 //! process) and the phases of a submission they are made in.
