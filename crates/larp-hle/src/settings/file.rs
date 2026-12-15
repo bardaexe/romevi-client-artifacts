@@ -98,6 +98,27 @@ impl File {
         }
     }
 
+    /// Adds an option the file does not have, at its default, with the
+    /// comment a new file gives it, at the end of its section (a file
+    /// written by an older build lacks the options added since). Returns
+    /// whether it was added.
+    pub(super) fn add_missing(&mut self, setting: &Setting) -> bool {
+        if self.entries().any(|e| e.key == setting.key) {
+            return false;
+        }
+        self.set(setting.key, "default", setting.page);
+        let at = self
+            .lines
+            .iter()
+            .rposition(|l| entry(l).is_some_and(|(k, _)| k == setting.key))
+            .expect("just set");
+        let comment = comment(setting);
+        for (n, line) in std::iter::once(String::new()).chain(comment).enumerate() {
+            self.lines.insert(at + n, line);
+        }
+        true
+    }
+
     pub(super) fn text(&self) -> String {
         let mut text = self.lines.join("\n");
         text.push('\n');
@@ -141,6 +162,16 @@ pub(super) fn when(when: When) -> String {
     }
 }
 
+/// An option's two comment lines: what it is, and its values and when a
+/// change takes effect.
+fn comment(s: &Setting) -> [String; 2] {
+    let mut tail = format!("Values: {}. {}", values(s), when(s.when));
+    if let Some(var) = s.env {
+        tail.push_str(&format!(" {var} wins over it."));
+    }
+    [format!("; {}. {}", s.label, s.about), format!("; {tail}")]
+}
+
 /// Options a new file sets: the frame-rate cap at 60 frames a second, which
 /// ROME VI's launch used to fix for the whole run before the cap moved into
 /// this file (where it changes while the title runs).
@@ -173,12 +204,10 @@ pub(super) fn default_text() -> String {
         out.push_str(&format!("[{}]\n", section(page)));
         for s in SETTINGS.iter().filter(|s| s.page == page && !s.at_launch()) {
             out.push('\n');
-            out.push_str(&format!("; {}. {}\n", s.label, s.about));
-            let mut tail = format!("Values: {}. {}", values(s), when(s.when));
-            if let Some(var) = s.env {
-                tail.push_str(&format!(" {var} wins over it."));
+            for line in comment(s) {
+                out.push_str(&line);
+                out.push('\n');
             }
-            out.push_str(&format!("; {tail}\n"));
             let value = STARTING.iter().find(|(k, _)| *k == s.key).map_or("default", |(_, v)| *v);
             out.push_str(&format!("{} = {value}\n", s.key));
         }
@@ -189,6 +218,29 @@ pub(super) fn default_text() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_older_file_gets_the_options_added_since_with_their_comments_once() {
+        // A file without the performance overlay, as builds before it wrote.
+        let old: String = default_text()
+            .lines()
+            .filter(|l| !l.contains("perf_overlay") && !l.starts_with("; Performance overlay."))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let mut file = File::parse(&old);
+        let perf = SETTINGS.iter().find(|s| s.key == "perf_overlay").unwrap();
+        assert!(file.add_missing(perf));
+        let text = file.text();
+        assert!(text.contains("\nperf_overlay = default\n"));
+        assert!(text.contains("; Performance overlay. "));
+        // In its section, before the next one.
+        let at = text.find("perf_overlay = default").unwrap();
+        assert!(at > text.find("[picture]").unwrap() && at < text.find("[untested]").unwrap());
+        // Once only; every other option was there already.
+        assert!(!file.add_missing(perf));
+        assert!(SETTINGS.iter().filter(|s| !s.at_launch()).all(|s| !file.add_missing(s)));
+        assert_eq!(file.text(), text);
+    }
 
     #[test]
     fn a_new_file_starts_at_60_frames_a_second_and_every_other_option_at_default() {

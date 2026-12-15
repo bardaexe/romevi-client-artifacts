@@ -650,7 +650,30 @@ pub fn load(path: PathBuf) {
             String::new()
         }
     };
-    let file = file::File::parse(&text);
+    let mut file = file::File::parse(&text);
+    // A file from an older build lacks the options added since: they are
+    // added at their default, so the launcher shows them too.
+    if !text.is_empty() {
+        let added: Vec<&str> = SETTINGS
+            .iter()
+            .filter(|s| !s.at_launch() && file.add_missing(s))
+            .map(|s| s.key)
+            .collect();
+        if !added.is_empty() {
+            match save(&path, &file.text()) {
+                Ok(()) => println!(
+                    "settings       {}: added {} at default",
+                    path.display(),
+                    added.join(", ")
+                ),
+                Err(e) => tracing::warn!(
+                    "settings: {} not written with {} added ({e})",
+                    path.display(),
+                    added.join(", ")
+                ),
+            }
+        }
+    }
     let mut opts: Vec<Opt> = SETTINGS
         .iter()
         .map(|def| Opt {
