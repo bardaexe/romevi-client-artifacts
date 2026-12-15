@@ -449,15 +449,11 @@ fn menu_input(pad: PadState, keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
     settings_menu_input(pad, keys)
 }
 
-/// Without the settings menu (`layer-menu`): F7 switches the first-person
-/// view and is not given to the title; every other key and the pad go on
-/// (F9 and F10 too, to the title and the framework).
+/// Without the settings menu (`layer-menu`): every key and the pad go on
+/// (F7, F9 and F10 too, to the title and the framework). The first-person
+/// view has no key: it is the launcher's `first_person` setting only.
 #[cfg(not(feature = "layer-menu"))]
-fn settings_menu_input(pad: PadState, mut keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
-    const F7: u8 = 0x76;
-    let held = if keys.iter().any(|k| k.virtual_key == F7) { crate::settings::FIRST_PERSON } else { 0 };
-    crate::settings::input_with_keys(held, false, &[]);
-    keys.retain(|key| key.virtual_key != F7);
+fn settings_menu_input(pad: PadState, keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
     (pad, keys)
 }
 
@@ -1820,9 +1816,11 @@ mod key_tests {
     }
 
     #[test]
-    fn f7_is_taken_from_the_title() {
-        let (_, out) = settings_menu_input(PadState::default(), vec![key(0x76), key(0x79)]);
-        assert_eq!(out, vec![key(0x79)]);
+    fn f7_goes_on_to_the_title_and_switches_nothing() {
+        // The first-person view is the launcher's setting only: F7 is an ordinary key.
+        let keys = vec![key(0x76), key(0x79)];
+        let (_, out) = settings_menu_input(PadState::default(), keys.clone());
+        assert_eq!(out, keys);
     }
 }
 
