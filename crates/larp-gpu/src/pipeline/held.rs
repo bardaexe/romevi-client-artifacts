@@ -5,8 +5,9 @@
 //! reset. Each such hold is noted here by the pipeline's address, with the
 //! list that took the last one ([`hold`], [`let_go`]). A host pipeline whose
 //! own reference goes while a hold is noted ([`released`]) is said once per
-//! address: it does not crash (the list's hold keeps the object), but it
-//! names the path for an exact fix. The driver reads the pipeline a list had before when the
+//! address: it does not crash (the list's hold keeps the object, and the
+//! pipeline's own references wait in the retire path), but it names the path
+//! for an exact fix. The driver reads the pipeline a list had before when the
 //! list is given another one: freed there, the game crashes in the driver.
 //!
 //! Cheap enough to stay on: one note per pipeline and list (not per change of

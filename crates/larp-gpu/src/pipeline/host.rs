@@ -767,20 +767,23 @@ pub(crate) struct HostPipeline {
     pub(crate) card_name: std::sync::OnceLock<&'static str>,
     /// Precomputed `(root_param, dword_index)` for `USER_GROUP_BASE` on compute pipelines.
     pub(crate) group_base: Option<(u32, u32)>,
-    /// A host list was given it (`crate::draw::State::bind`): its drop is
-    /// then checked ([`Drop`]). One made only for its blob never is.
+    /// A host list was given it (`crate::draw::State::bind`): its drop then
+    /// waits for the lists ([`Drop`]). One made only for its blob never is.
     pub(crate) on_lists: std::sync::atomic::AtomicBool,
 }
 
-/// ROME VI: lists recorded with a host pipeline hold it until they have run
-/// (`crate::draw::State::bind`); its drop while a list still holds it is said
-/// (`super::held::released`).
+/// ROME VI: a host pipeline a list was given goes late. Lists recorded with it
+/// hold it until they have run (`crate::draw::State::bind`); its own
+/// references go through the retire path besides (`crate::host::retire`:
+/// after the submissions running now), not on the spot, and a list's hold
+/// that is still there is said (`super::held::released`).
 impl Drop for HostPipeline {
     fn drop(&mut self) {
         if !self.on_lists.load(std::sync::atomic::Ordering::Relaxed) {
             return;
         }
         super::held::released(self.pso.as_raw() as usize, &self.name);
+        crate::host::retire((self.pso.clone(), self.root.clone(), self.pso_unk.take(), self.root_unk.take()));
     }
 }
 

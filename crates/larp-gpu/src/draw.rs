@@ -544,6 +544,13 @@ pub(crate) struct State {
     noted_pipelines: crate::host::FastSet<usize>,
     /// Buffered free-threaded `IUnknown` holds flushed via `HostList::keep_batch`.
     kept_unk: Vec<KeptUnk>,
+    /// ROME VI: the pipeline the host list was given last, and that list
+    /// (`HostList::id`): held from right before `SetPipelineState` until the
+    /// next one replaces it, the host list's pipeline is lost to other work
+    /// ([`State::let_go_bound`]) or the list ends ([`State::flush_kept`]);
+    /// then the list's holds take it unless they have it. The driver reads
+    /// the pipeline a list had before when the list is given another one.
+    bound_hold: Option<(u64, KeptUnk)>,
 }
 
 /// Free-threaded D3D12 `IUnknown` hold buffered on `State` until list close/cut,
@@ -565,6 +572,15 @@ impl KeptUnk {
     fn pipeline(id: usize, unk: windows::core::IUnknown, list: u64) -> KeptUnk {
         crate::pipeline::held::hold(id, list);
         KeptUnk(id, unk, true)
+    }
+
+    /// This hold as a pipeline's hold for host list `list`.
+    fn noted(mut self, list: u64) -> KeptUnk {
+        if !self.2 {
+            crate::pipeline::held::hold(self.0, list);
+            self.2 = true;
+        }
+        self
     }
 
     /// The object's address.
@@ -2824,6 +2840,7 @@ impl State {
             kept_ptrs,
             noted_pipelines,
             kept_unk,
+            bound_hold,
         } = self;
         for &(heap, first, n) in dynamic.iter() {
             crate::descriptor::release_dynamic(heap, first, n);
@@ -2907,12 +2924,20 @@ impl State {
         kept_ptrs.clear();
         noted_pipelines.clear();
         kept_unk.reuse();
+        // The list's last recording has run or was reset.
+        *bound_hold = None;
     }
 
     /// Flushes buffered COM holds into `list`'s deferred holds under one lock
-    /// before `list` is checked for `untouched()` or closed.
+    /// before `list` is checked for `untouched()` or closed; the list ends
+    /// here (or goes on with what it holds), so it takes the bound
+    /// pipeline's hold too ([`State::let_go_bound`]).
     pub(crate) fn flush_kept(&mut self, list: &HostList) {
-        if self.kept_list == list.id() && !self.kept_unk.is_empty() {
+        if self.kept_list != list.id() {
+            return;
+        }
+        self.let_go_bound();
+        if !self.kept_unk.is_empty() {
             list.keep_batch(&mut self.kept_unk);
         }
     }
@@ -2942,9 +2967,10 @@ impl State {
 
     /// ROME VI: the holds are buffered for host list `list` from here on
     /// ([`State::kept_list`]). What was buffered for the list before and not
-    /// given to it ([`State::flush_kept`] at its cut, write end and close) is
-    /// returned for the retire path, not dropped: it could be the last
-    /// reference to a pipeline that list has bound and not run.
+    /// given to it ([`State::flush_kept`] at its cut, write end and close),
+    /// the bound pipeline's hold among it, is returned for the retire path,
+    /// not dropped: it could be the last reference to a pipeline that list
+    /// has bound and not run.
     fn kept_on(&mut self, list: u64) -> Option<Vec<KeptUnk>> {
         if self.kept_list == list {
             return None;
@@ -2952,25 +2978,69 @@ impl State {
         self.kept_list = list;
         self.kept_ptrs.clear();
         self.noted_pipelines.clear();
-        if self.kept_unk.is_empty() {
+        let bound = self.bound_hold.take_if(|(on, _)| *on != list);
+        if self.kept_unk.is_empty() && bound.is_none() {
             return None;
         }
-        Some(std::mem::take(&mut self.kept_unk))
+        let mut stale = std::mem::take(&mut self.kept_unk);
+        stale.extend(bound.map(|(_, hold)| hold));
+        Some(stale)
     }
 
     /// ROME VI: host list `list` is given the host pipeline at `at` (`unk`,
-    /// the object) by `set` ([`State::bind`]), and holds it until it has run
-    /// (the title may release it before it submits the list); the hold is
-    /// noted (`crate::pipeline::held`).
+    /// the object) by `set` ([`State::bind`]). Held first, then given, then
+    /// held by the list until it has run (the title may release it before it
+    /// submits the list); the state keeps its own hold until the next one is
+    /// given ([`State::bound_hold`]), and the hold of the one before goes to
+    /// the list's holds unless they have it.
     fn give_pipeline(&mut self, list: u64, at: usize, unk: Option<&windows::core::IUnknown>, set: impl FnOnce()) {
         if let Some(stale) = self.kept_on(list) {
             unflushed(stale);
         }
+        let hold = unk.map(|unk| KeptUnk::plain(at, unk.clone()));
         set();
         self.host_pipeline = at;
         if let Some(unk) = unk {
             self.buffer_hold(at, unk, true);
         }
+        if let Some(stale) = self.bound_to(list, hold) {
+            unflushed(vec![stale]);
+        }
+    }
+
+    /// ROME VI: the host list `list` was given the pipeline `hold` holds
+    /// ([`State::bind`], after the list's own hold of it was buffered). The
+    /// hold of the one given before goes to the list's holds unless they have
+    /// it; returned if its list is not the one holds are buffered for (for
+    /// the retire path).
+    fn bound_to(&mut self, list: u64, hold: Option<KeptUnk>) -> Option<KeptUnk> {
+        let before = std::mem::replace(&mut self.bound_hold, hold.map(|hold| (list, hold)));
+        self.give_bound(before)
+    }
+
+    /// ROME VI: the host list's pipeline is not the bound one any more (other
+    /// work set its own, or a pass of another's did, or the list ends): its
+    /// hold goes to the list's holds unless they have it ([`State::give_bound`]).
+    fn let_go_bound(&mut self) {
+        let before = self.bound_hold.take();
+        if let Some(stale) = self.give_bound(before) {
+            unflushed(vec![stale]);
+        }
+    }
+
+    /// The hold of a pipeline given to host list `on`: to the holds buffered
+    /// for that list if they do not have it (a pipeline the list bound and
+    /// did not hold: from here on it does), else dropped (the list's hold
+    /// keeps it). Returned if the holds are buffered for another list now.
+    fn give_bound(&mut self, before: Option<(u64, KeptUnk)>) -> Option<KeptUnk> {
+        let (on, hold) = before?;
+        if on != self.kept_list {
+            return Some(hold);
+        }
+        if self.kept_ptrs.insert(hold.id()) {
+            self.kept_unk.push(hold.noted(on));
+        }
+        None
     }
 
     /// The list handed `[at, at + len)` out to the title (`list.rs`,
@@ -3475,6 +3545,7 @@ impl State {
     pub(crate) fn host_compute_lost(&mut self) {
         self.host_pipeline = 0;
         self.host_roots[1] = 0;
+        self.let_go_bound();
     }
 
     /// `list` is a new host list that continues the title's list (it was
@@ -3506,6 +3577,7 @@ impl State {
     fn mark_replay_needed(&mut self, dirty_targets: bool) {
         self.rect_indirect_cache = None;
         self.host_pipeline = 0;
+        self.let_go_bound();
         self.host_roots = [0; 2];
         self.host_heaps = [0; 2];
         self.input_vertex = None;
@@ -8880,23 +8952,69 @@ mod bound_tests {
         assert_eq!(s.host_pipeline, at);
     }
 
-    /// The list's buffered holds go, as when it has run and is reset.
+    /// The list's buffered holds go, as when it has run and is reset (the
+    /// state's own hold stays).
     fn list_lets_go(s: &mut State) {
         s.kept_unk.clear();
         s.kept_ptrs.clear();
     }
 
     #[test]
-    fn a_list_hold_of_a_pipeline_is_noted_while_it_lasts() {
+    fn a_pipeline_given_before_is_held_by_the_list_until_its_holds_go() {
         let mut s = State::default();
         let (a, a_at, a_gone) = object();
+        let (b, b_at, b_gone) = object();
         give(&mut s, 7, &a, a_at);
-        drop(a);
         assert_eq!(held::holder(a_at), Some(7), "the list's hold is noted");
-        assert!(!a_gone.load(SeqCst), "the list holds it");
+        give(&mut s, 7, &b, b_at);
+        drop((a, b));
+        assert!(!a_gone.load(SeqCst), "the list holds the one before");
+        assert!(!b_gone.load(SeqCst), "the list and the state hold the one bound");
+        assert_eq!(s.bound_hold.as_ref().map(|(on, hold)| (*on, hold.id())), Some((7, b_at)));
         list_lets_go(&mut s);
         assert!(a_gone.load(SeqCst), "freed once the list let go");
         assert_eq!(held::holder(a_at), None, "its note went with the hold");
+        assert!(!b_gone.load(SeqCst), "the state still holds the one bound");
+        s.clear();
+        assert!(b_gone.load(SeqCst), "freed once the list's recording ended");
+    }
+
+    #[test]
+    fn a_pipeline_bound_and_not_held_by_the_list_is_given_to_it_at_the_next_bind() {
+        let mut s = State::default();
+        let (a, a_at, a_gone) = object();
+        let (b, b_at, _b_gone) = object();
+        give(&mut s, 7, &a, a_at);
+        // A list that lost its hold of the pipeline it has bound.
+        list_lets_go(&mut s);
+        drop(a);
+        assert!(!a_gone.load(SeqCst), "the state holds the pipeline bound");
+        give(&mut s, 7, &b, b_at);
+        assert!(!a_gone.load(SeqCst), "given another, the list holds the one before");
+        assert!(s.kept_unk.iter().any(|hold| hold.id() == a_at));
+        assert_eq!(held::holder(a_at), Some(7), "and the hold is noted");
+        list_lets_go(&mut s);
+        assert!(a_gone.load(SeqCst));
+        assert_eq!(held::holder(a_at), None);
+        drop(b);
+    }
+
+    #[test]
+    fn losing_the_host_pipeline_gives_its_hold_to_the_list() {
+        for lose in [State::host_compute_lost as fn(&mut State), |s: &mut State| s.mark_replay_needed(false)] {
+            let mut s = State::default();
+            let (a, a_at, a_gone) = object();
+            give(&mut s, 7, &a, a_at);
+            list_lets_go(&mut s);
+            drop(a);
+            lose(&mut s);
+            assert_eq!(s.host_pipeline, 0);
+            assert!(s.bound_hold.is_none(), "the state's hold went to the list");
+            assert!(!a_gone.load(SeqCst), "not dropped");
+            assert!(s.kept_unk.iter().any(|hold| hold.id() == a_at));
+            list_lets_go(&mut s);
+            assert!(a_gone.load(SeqCst));
+        }
     }
 
     #[test]
@@ -8906,9 +9024,9 @@ mod bound_tests {
         give(&mut s, 7, &a, a_at);
         drop(a);
         let stale = s.kept_on(8).expect("the holds of list 7 were never given to it");
-        assert_eq!(stale.len(), 1, "the list's hold");
+        assert_eq!(stale.len(), 2, "the list's hold and the state's");
         assert!(stale.iter().all(|hold| hold.id() == a_at));
-        assert!(s.kept_unk.is_empty() && s.kept_ptrs.is_empty());
+        assert!(s.kept_unk.is_empty() && s.kept_ptrs.is_empty() && s.bound_hold.is_none());
         assert_eq!(s.kept_list, 8);
         assert!(!a_gone.load(SeqCst), "returned, not dropped");
         assert_eq!(held::holder(a_at), Some(7), "still held for list 7");

@@ -97,12 +97,17 @@ CNF larp base. The VODKA entries below are upstream's.
   `bin/features.json` says so (`single_player`). `-Check` also prints the
   `ROMEVI_` variables (the launcher's secret only as set) and the framework
   DLL.
-- **A check for released pipelines:** a host pipeline released while a
-  host command list that has not run holds it is said once, with its shaders
-  and the list (`pipeline: released while a list still has it bound`), and
-  the holds of a list that were never given to it go the retire path instead
-  of being dropped (`draw: holds of a list that was not flushed`): the hunt
-  for the free-roam crash in `SetPipelineState`.
+- **Pipelines outlive the lists that use them:** a host command list holds
+  every pipeline it was given until it has run, and the draw state holds the
+  one it gave last from before `SetPipelineState` until it gives the next or
+  the list ends, so the driver never reads a released pipeline when a list
+  is given another (the free-roam crash in `SetPipelineState`). A host
+  pipeline that was on a list is released through the retire path (after the
+  submissions running now), never on the spot. Two log lines name a hole
+  left, should one be met: `pipeline: released while a list still has it
+  bound` (once per pipeline, with its shaders and the list) and `draw: holds
+  of a list that was not flushed` (those holds go the retire path; they were
+  dropped before).
 
 ## 0.5.5 — Warm Pipeline Manifest, Red Smoke Compiler Fix, Ray Reconstruction Moiré Fix, 16:10, Languages & Launcher Polish
 
