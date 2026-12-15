@@ -97,6 +97,12 @@ CNF larp base. The VODKA entries below are upstream's.
   `bin/features.json` says so (`single_player`). `-Check` also prints the
   `ROMEVI_` variables (the launcher's secret only as set) and the framework
   DLL.
+- **A check for released pipelines:** a host pipeline released while a
+  host command list that has not run holds it is said once, with its shaders
+  and the list (`pipeline: released while a list still has it bound`), and
+  the holds of a list that were never given to it go the retire path instead
+  of being dropped (`draw: holds of a list that was not flushed`): the hunt
+  for the free-roam crash in `SetPipelineState`.
 
 ## 0.5.5 — Warm Pipeline Manifest, Red Smoke Compiler Fix, Ray Reconstruction Moiré Fix, 16:10, Languages & Launcher Polish
 

@@ -767,6 +767,21 @@ pub(crate) struct HostPipeline {
     pub(crate) card_name: std::sync::OnceLock<&'static str>,
     /// Precomputed `(root_param, dword_index)` for `USER_GROUP_BASE` on compute pipelines.
     pub(crate) group_base: Option<(u32, u32)>,
+    /// A host list was given it (`crate::draw::State::bind`): its drop is
+    /// then checked ([`Drop`]). One made only for its blob never is.
+    pub(crate) on_lists: std::sync::atomic::AtomicBool,
+}
+
+/// ROME VI: lists recorded with a host pipeline hold it until they have run
+/// (`crate::draw::State::bind`); its drop while a list still holds it is said
+/// (`super::held::released`).
+impl Drop for HostPipeline {
+    fn drop(&mut self) {
+        if !self.on_lists.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        super::held::released(self.pso.as_raw() as usize, &self.name);
+    }
 }
 
 /// Logs a pipeline that gets no host pipeline, once per reason.
@@ -1181,6 +1196,7 @@ impl HostPipeline {
                 quad_stage: false,
                 card_name: std::sync::OnceLock::new(),
                 group_base,
+                on_lists: std::sync::atomic::AtomicBool::new(false),
             });
         }
         let Some(g) = g else {
@@ -1262,6 +1278,7 @@ impl HostPipeline {
                 quad_stage: quad_stage.is_some(),
                 card_name: std::sync::OnceLock::new(),
                 group_base: None,
+                on_lists: std::sync::atomic::AtomicBool::new(false),
             });
         }
 
@@ -1425,6 +1442,7 @@ impl HostPipeline {
             quad_stage: quad_stage.is_some(),
             card_name: std::sync::OnceLock::new(),
             group_base: None,
+            on_lists: std::sync::atomic::AtomicBool::new(false),
             state: {
                 let (d, r, b) = (&g.depth, &g.rasterizer, &g.blend.RenderTarget[0]);
                 let face = |f: &D3D12_DEPTH_STENCILOP_DESC| {

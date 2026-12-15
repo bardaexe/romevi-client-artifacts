@@ -546,10 +546,58 @@ pub(crate) struct State {
     kept_unk: Vec<KeptUnk>,
 }
 
-/// Free-threaded D3D12 `IUnknown` hold buffered on `State` until list close/cut.
-pub(crate) struct KeptUnk(pub(crate) usize, pub(crate) windows::core::IUnknown);
+/// Free-threaded D3D12 `IUnknown` hold buffered on `State` until list close/cut,
+/// and kept by the host list until it has run (`HostList::keep_batch`): the
+/// object's address, the object, and whether it is a pipeline's hold noted in
+/// `crate::pipeline::held` (noted while the hold lasts).
+pub(crate) struct KeptUnk(usize, #[allow(dead_code)] windows::core::IUnknown, bool);
 // SAFETY: D3D12 PSO and root-signature COM interfaces are free-threaded.
 unsafe impl Send for KeptUnk {}
+
+impl KeptUnk {
+    /// A hold of `unk`, at `id`.
+    pub(crate) fn plain(id: usize, unk: windows::core::IUnknown) -> KeptUnk {
+        KeptUnk(id, unk, false)
+    }
+
+    /// A hold of the host pipeline `unk` (at `id`) for host list `list`,
+    /// noted while it lasts.
+    fn pipeline(id: usize, unk: windows::core::IUnknown, list: u64) -> KeptUnk {
+        crate::pipeline::held::hold(id, list);
+        KeptUnk(id, unk, true)
+    }
+
+    /// The object's address.
+    pub(crate) fn id(&self) -> usize {
+        self.0
+    }
+}
+
+impl Drop for KeptUnk {
+    fn drop(&mut self) {
+        if self.2 {
+            crate::pipeline::held::let_go(self.0);
+        }
+    }
+}
+
+/// ROME VI: holds that a host list was to take and never did: the state went
+/// on to another list without giving them to it (`State::flush_kept` at its
+/// cut, write end and close). Dropped there, one could be the last reference
+/// to a pipeline the list has bound and not run; so they go the retire path
+/// (after the submissions running now) and the case is said and counted.
+fn unflushed(holds: Vec<KeptUnk>) {
+    static TIMES: AtomicU64 = AtomicU64::new(0);
+    let times = TIMES.fetch_add(1, Ordering::Relaxed) + 1;
+    if times <= 8 {
+        tracing::warn!(
+            holds = holds.len(),
+            times,
+            "draw: holds of a list that was not flushed; they go the retire path, not dropped (said 8 times; counted)"
+        );
+    }
+    crate::host::retire(holds);
+}
 
 /// Dense direct-index capacity for persistent descriptor tables (`State::persistent_fast`).
 const PERSISTENT_FAST: usize = 256;
@@ -2871,14 +2919,57 @@ impl State {
 
     #[inline]
     fn keep_unk(&mut self, list: &HostList, id: usize, unk: Option<&windows::core::IUnknown>) {
-        if self.kept_ptrs.insert(id)
-            && let Some(unk) = unk
-        {
-            if self.kept_list == list.id() {
-                self.kept_unk.push(KeptUnk(id, unk.clone()));
+        let Some(unk) = unk else { return };
+        if self.kept_list == list.id() {
+            self.buffer_hold(id, unk, false);
+        } else if self.kept_ptrs.insert(id) {
+            list.keep(unk);
+        }
+    }
+
+    /// Holds `unk` (at `id`) once for the host list `kept_list`
+    /// ([`State::kept_ptrs`]), buffered until [`State::flush_kept`]; a
+    /// pipeline's hold is noted (`crate::pipeline::held`).
+    fn buffer_hold(&mut self, id: usize, unk: &windows::core::IUnknown, pipeline: bool) {
+        if self.kept_ptrs.insert(id) {
+            self.kept_unk.push(if pipeline {
+                KeptUnk::pipeline(id, unk.clone(), self.kept_list)
             } else {
-                list.keep(unk);
-            }
+                KeptUnk::plain(id, unk.clone())
+            });
+        }
+    }
+
+    /// ROME VI: the holds are buffered for host list `list` from here on
+    /// ([`State::kept_list`]). What was buffered for the list before and not
+    /// given to it ([`State::flush_kept`] at its cut, write end and close) is
+    /// returned for the retire path, not dropped: it could be the last
+    /// reference to a pipeline that list has bound and not run.
+    fn kept_on(&mut self, list: u64) -> Option<Vec<KeptUnk>> {
+        if self.kept_list == list {
+            return None;
+        }
+        self.kept_list = list;
+        self.kept_ptrs.clear();
+        self.noted_pipelines.clear();
+        if self.kept_unk.is_empty() {
+            return None;
+        }
+        Some(std::mem::take(&mut self.kept_unk))
+    }
+
+    /// ROME VI: host list `list` is given the host pipeline at `at` (`unk`,
+    /// the object) by `set` ([`State::bind`]), and holds it until it has run
+    /// (the title may release it before it submits the list); the hold is
+    /// noted (`crate::pipeline::held`).
+    fn give_pipeline(&mut self, list: u64, at: usize, unk: Option<&windows::core::IUnknown>, set: impl FnOnce()) {
+        if let Some(stale) = self.kept_on(list) {
+            unflushed(stale);
+        }
+        set();
+        self.host_pipeline = at;
+        if let Some(unk) = unk {
+            self.buffer_hold(at, unk, true);
         }
     }
 
@@ -3862,34 +3953,34 @@ impl State {
             }
             self.host_roots[usize::from(compute)] = root;
             self.sent.begin(compute);
-            let list_id = list.id();
-            if self.kept_list != list_id {
-                self.kept_list = list_id;
-                self.kept_ptrs.clear();
-                self.noted_pipelines.clear();
-                self.kept_unk.clear();
+            if let Some(stale) = self.kept_on(list.id()) {
+                unflushed(stale);
             }
             // Root signatures shared by consecutive PSOs are already held.
             self.keep_unk(list, root, p.root_unk.as_ref());
         }
         // By host object: a title pipeline released and another made at its
         // address is another host pipeline (the list keeps the old one).
-        if self.host_pipeline != p.pso.as_raw() as usize {
-            let list_id = list.id();
-            if self.kept_list != list_id {
-                self.kept_list = list_id;
-                self.kept_ptrs.clear();
-                self.noted_pipelines.clear();
-                self.kept_unk.clear();
+        let at = p.pso.as_raw() as usize;
+        if self.host_pipeline != at {
+            let cast;
+            let unk = match &p.pso_unk {
+                Some(unk) => Some(unk),
+                None => {
+                    cast = p.pso.cast::<windows::core::IUnknown>().ok();
+                    cast.as_ref()
+                }
+            };
+            self.give_pipeline(list.id(), at, unk, || {
+                // SAFETY: an open list and a live pipeline.
+                unsafe { l.SetPipelineState(&p.pso) }
+            });
+            if !p.on_lists.load(Ordering::Relaxed) {
+                p.on_lists.store(true, Ordering::Relaxed);
             }
-            // SAFETY: an open list and a live pipeline.
-            unsafe { l.SetPipelineState(&p.pso) };
-            self.host_pipeline = p.pso.as_raw() as usize;
-            if self.noted_pipelines.insert(self.host_pipeline) {
+            if self.noted_pipelines.insert(at) {
                 list.used_pipeline(&p.name);
             }
-            // The title may release the pipeline before it submits the list.
-            self.keep_unk(list, self.host_pipeline, p.pso_unk.as_ref());
         }
         // Hoist per-draw invariant view-heap and live-serial setup once across
         // all stages (VS/MS + PS) instead of repeating it 2–3× per draw.
@@ -7808,8 +7899,7 @@ impl State {
             let checked = false;
             // (A clamp, rect expansion, or check bound its own compute pipeline and root.)
             if ran_compute || checked {
-                self.host_pipeline = 0;
-                self.host_roots[1] = 0;
+                self.host_compute_lost();
             }
             (clamped, at, exec_kind, exec_stride)
         };
@@ -8713,6 +8803,135 @@ mod tests {
         assert!(!s.dirty_targets);
         assert!(!s.topology_set);
         assert_eq!(s.topology, 0);
+    }
+}
+
+/// ROME VI: the holds of the pipelines a state gives its host list
+/// (`State::give_pipeline`), over objects of the tests' own in place of host
+/// pipelines.
+#[cfg(test)]
+mod bound_tests {
+    use std::ffi::c_void;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
+
+    use windows::core::{GUID, HRESULT, IUnknown, IUnknown_Vtbl, Interface};
+
+    use super::State;
+    use crate::pipeline::held;
+
+    /// A COM object with nothing but `IUnknown`, which says when it is freed.
+    #[repr(C)]
+    struct Fake {
+        vtable: *const IUnknown_Vtbl,
+        refs: AtomicU32,
+        gone: Arc<AtomicBool>,
+    }
+
+    static VTABLE: IUnknown_Vtbl = IUnknown_Vtbl { QueryInterface: query, AddRef: add_ref, Release: release };
+
+    unsafe extern "system" fn query(this: *mut c_void, iid: *const GUID, out: *mut *mut c_void) -> HRESULT {
+        // SAFETY: COM's contract: a live object, an IID and a place for the answer.
+        unsafe {
+            if *iid == IUnknown::IID {
+                add_ref(this);
+                *out = this;
+                HRESULT(0)
+            } else {
+                *out = std::ptr::null_mut();
+                // E_NOINTERFACE
+                HRESULT(0x8000_4002_u32 as i32)
+            }
+        }
+    }
+
+    unsafe extern "system" fn add_ref(this: *mut c_void) -> u32 {
+        // SAFETY: a live `Fake`.
+        unsafe { (*this.cast::<Fake>()).refs.fetch_add(1, SeqCst) + 1 }
+    }
+
+    unsafe extern "system" fn release(this: *mut c_void) -> u32 {
+        let fake = this.cast::<Fake>();
+        // SAFETY: a live `Fake`; freed with its last reference.
+        unsafe {
+            let left = (*fake).refs.fetch_sub(1, SeqCst) - 1;
+            if left == 0 {
+                Box::from_raw(fake).gone.store(true, SeqCst);
+            }
+            left
+        }
+    }
+
+    /// An object of the test's own with one reference, its address, and
+    /// whether it was freed.
+    fn object() -> (IUnknown, usize, Arc<AtomicBool>) {
+        let gone = Arc::new(AtomicBool::new(false));
+        let raw = Box::into_raw(Box::new(Fake { vtable: &VTABLE, refs: AtomicU32::new(1), gone: gone.clone() }));
+        // SAFETY: a live object whose one reference the interface takes.
+        let unk = unsafe { IUnknown::from_raw(raw.cast()) };
+        (unk, raw as usize, gone)
+    }
+
+    /// As `State::bind` gives host list `list` a pipeline.
+    fn give(s: &mut State, list: u64, unk: &IUnknown, at: usize) {
+        let set = AtomicBool::new(false);
+        s.give_pipeline(list, at, Some(unk), || set.store(true, SeqCst));
+        assert!(set.load(SeqCst), "the pipeline is given");
+        assert_eq!(s.host_pipeline, at);
+    }
+
+    /// The list's buffered holds go, as when it has run and is reset.
+    fn list_lets_go(s: &mut State) {
+        s.kept_unk.clear();
+        s.kept_ptrs.clear();
+    }
+
+    #[test]
+    fn a_list_hold_of_a_pipeline_is_noted_while_it_lasts() {
+        let mut s = State::default();
+        let (a, a_at, a_gone) = object();
+        give(&mut s, 7, &a, a_at);
+        drop(a);
+        assert_eq!(held::holder(a_at), Some(7), "the list's hold is noted");
+        assert!(!a_gone.load(SeqCst), "the list holds it");
+        list_lets_go(&mut s);
+        assert!(a_gone.load(SeqCst), "freed once the list let go");
+        assert_eq!(held::holder(a_at), None, "its note went with the hold");
+    }
+
+    #[test]
+    fn holds_not_given_to_their_list_are_returned_for_retiring() {
+        let mut s = State::default();
+        let (a, a_at, a_gone) = object();
+        give(&mut s, 7, &a, a_at);
+        drop(a);
+        let stale = s.kept_on(8).expect("the holds of list 7 were never given to it");
+        assert_eq!(stale.len(), 1, "the list's hold");
+        assert!(stale.iter().all(|hold| hold.id() == a_at));
+        assert!(s.kept_unk.is_empty() && s.kept_ptrs.is_empty());
+        assert_eq!(s.kept_list, 8);
+        assert!(!a_gone.load(SeqCst), "returned, not dropped");
+        assert_eq!(held::holder(a_at), Some(7), "still held for list 7");
+        drop(stale);
+        assert!(a_gone.load(SeqCst));
+        assert_eq!(held::holder(a_at), None);
+        assert!(s.kept_on(8).is_none(), "the same list: nothing to return");
+        assert!(s.kept_on(9).is_none(), "nothing buffered: nothing to return");
+    }
+
+    #[test]
+    fn the_same_pipeline_given_again_takes_one_list_hold() {
+        let mut s = State::default();
+        let (a, a_at, a_gone) = object();
+        let (b, b_at, b_gone) = object();
+        for _ in 0..3 {
+            give(&mut s, 7, &a, a_at);
+            give(&mut s, 7, &b, b_at);
+        }
+        assert_eq!(s.kept_unk.len(), 2, "one hold of each for the list");
+        drop((a, b));
+        s.clear();
+        assert!(a_gone.load(SeqCst) && b_gone.load(SeqCst), "no reference left behind");
     }
 }
 

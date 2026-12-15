@@ -3605,8 +3605,9 @@ struct Deferred {
     upload_bytes: u64,
     /// Host objects the list's commands name (pipelines, root signatures,
     /// descriptor heaps): the title may release its objects before it
-    /// submits the list.
-    kept: Vec<windows::core::IUnknown>,
+    /// submits the list. A pipeline's hold is noted while it lasts
+    /// (`crate::pipeline::held`).
+    kept: Vec<crate::draw::KeptUnk>,
     /// The objects of `kept`, by interface pointer: each is kept once
     /// however often the list's commands name it.
     kept_ids: FastSet<usize>,
@@ -12601,24 +12602,26 @@ impl HostList {
         let mut deferred = self.deferred();
         // Once per list: a pipeline and its root signature are named at
         // every change of pipeline, and one hold keeps them.
-        if deferred.kept_ids.insert(object.as_raw() as usize)
+        let id = object.as_raw() as usize;
+        if deferred.kept_ids.insert(id)
             && let Ok(object) = object.cast::<windows::core::IUnknown>()
         {
-            deferred.kept.push(object);
+            deferred.kept.push(crate::draw::KeptUnk::plain(id, object));
         }
     }
 
     /// Flushes a recording state's deduplicated COM holds into `deferred` under a
     /// single mutex acquisition, draining `kept` in place to keep its capacity.
+    /// One the list holds already is dropped: the list's keeps the object.
     pub(crate) fn keep_batch(&self, kept: &mut Vec<crate::draw::KeptUnk>) {
         if kept.is_empty() {
             return;
         }
         let mut deferred = self.deferred();
         deferred.kept.reserve(kept.len());
-        for crate::draw::KeptUnk(id, obj) in kept.drain(..) {
-            if deferred.kept_ids.insert(id) {
-                deferred.kept.push(obj);
+        for hold in kept.drain(..) {
+            if deferred.kept_ids.insert(hold.id()) {
+                deferred.kept.push(hold);
             }
         }
     }
