@@ -85,6 +85,18 @@ CNF larp base. The VODKA entries below are upstream's.
   version, SHA-256, source and signer, required or optional, and the GPU
   maker it is for. DLSS Ray Reconstruction is listed as an optional install
   the launcher offers.
+- **Single player for developers:** `launch.ps1 -SinglePlayer` starts the
+  plain game with the same runtime, options, settings, keys and shader
+  cache: no framework (`framework\romevi-client.dll` is not loaded and need
+  not be there), no server, no free-roam, the game's own menu and story.
+  Its saves are the game's own, in `data\`, apart from the online ones in
+  `data-online\`; the game's settings are shared. The launcher's developer
+  mode starts it ("Launch single-player"); the `romevi-required` build
+  starts it only with the launcher's pipe and secret and
+  `ROMEVI_SINGLE_PLAYER=1`, never with `ROMEVI_ENABLED` or a game mode.
+  `bin/features.json` says so (`single_player`). `-Check` also prints the
+  `ROMEVI_` variables (the launcher's secret only as set) and the framework
+  DLL.
 
 ## 0.5.5 — Warm Pipeline Manifest, Red Smoke Compiler Fix, Ray Reconstruction Moiré Fix, 16:10, Languages & Launcher Polish
 

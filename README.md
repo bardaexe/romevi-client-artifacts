@@ -24,7 +24,7 @@ credentials. Supply your own copy of the Xbox Series title (build 1.0.2.1).
 
 | Area | Where |
 | --- | --- |
-| Launcher requirement: the `romevi-required` build starts only with the launcher's session (`ROMEVI_ENABLED`, `ROMEVI_LAUNCHER_PIPE`, `ROMEVI_LAUNCHER_SECRET`) | `apps/larp/src/run.rs` |
+| Launcher requirement: the `romevi-required` build starts only with the launcher's session (`ROMEVI_LAUNCHER_PIPE`, `ROMEVI_LAUNCHER_SECRET`), online with the framework (`ROMEVI_ENABLED=1`) or, for developers, as the plain game without it (`ROMEVI_SINGLE_PLAYER=1`, `launch.ps1 -SinglePlayer`, saves in `data\`) | `apps/larp/src/run.rs` (`launcher_started`), `packaging/bin/launch.ps1` |
 | The external framework (`romevi-client.dll`) attached through the versioned host ABI before the title starts: bounded reads, entry hooks, call redirects and call replacement inside the verified image | `crates/larp-hle/src/romevi_host.rs`, `romevi_host/abi.rs`, `crates/larp-loader/src/callhook.rs` (`replace_call`) |
 | The framework's UI: text panels and bitmaps drawn by the overlay, keyboard, pointer and wheel routed to it, the game's input paused while it has them | `romevi_host/ui/`, `crates/larp-gpu/src/overlay.rs` and `overlay/bitmap.rs`, `modules/gameinput.rs`, `modules/gameinput/mnk.rs`, `mouselook.rs` |
 | A fresh save namespace for each online run, per server world; the shader cache stays shared | `romevi_host/storage.rs` |
@@ -71,7 +71,8 @@ and publishes it on the ROME VI portal's Downloads page:
   settings, the performance overlay's sizes, the options of `options.ini`
   with their values, and that the shader cache is the folder the launcher
   names in `ROMEVI_CACHE_DIR`, one for each channel, else the package's own
-  `cache\`) and `bin/runtimes.json` (each runtime file with its
+  `cache\`, and that `launch.ps1 -SinglePlayer` starts the plain game for
+  the launcher's developer mode) and `bin/runtimes.json` (each runtime file with its
   version, hash, source and signer, required or optional);
 - the runtimes `scripts/get-runtimes.ps1` downloads from their publishers
   and checks against pinned SHA-256 hashes and signers: the Direct3D 12
@@ -91,7 +92,8 @@ updates the client.
 
 `scripts/test-launch.ps1` tests `launch.ps1` with a pretend package: each
 option of `options.ini`, the rejected keys and values, `features.json`, the
-shader cache folder and the one-time move of the frame-rate cap into
+shader cache folder, `-SinglePlayer` (no framework, no online variables,
+the saves in `data\`) and the one-time move of the frame-rate cap into
 `settings.ini`.
 
 ### Testing a change without a release

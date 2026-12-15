@@ -14,9 +14,12 @@ pub fn run(
     card_budget: Option<u64>,
     title_args: &[String],
 ) -> Result<()> {
-    #[cfg(feature="romevi-required")]
+    #[cfg(feature = "romevi-required")]
     if execute {
-        anyhow::ensure!(std::env::var("ROMEVI_ENABLED").as_deref()==Ok("1") && std::env::var("ROMEVI_LAUNCHER_PIPE").is_ok() && std::env::var("ROMEVI_LAUNCHER_SECRET").is_ok(),"Keep launcher open to play online.");
+        anyhow::ensure!(
+            launcher_started(|name| std::env::var(name).ok()),
+            "Keep launcher open to play online."
+        );
     }
     use std::sync::Arc;
     use larp_hle::{HleResolver, HostPolicy};
@@ -597,5 +600,59 @@ impl LoaderLock {
             self.free.notify_one();
         }
         result
+    }
+}
+
+/// Whether a `romevi-required` build was started by the ROME VI launcher, as `var` reads the
+/// environment: with its private pipe and secret (`ROMEVI_LAUNCHER_PIPE`,
+/// `ROMEVI_LAUNCHER_SECRET`), either online with the framework (`ROMEVI_ENABLED=1`, which then
+/// checks the live session itself) or as the plain game the launcher's developer mode starts
+/// (`ROMEVI_SINGLE_PLAYER=1`: no framework, no online mode, its own saves).
+#[cfg_attr(not(any(test, feature = "romevi-required")), allow(dead_code))]
+fn launcher_started(var: impl Fn(&str) -> Option<String>) -> bool {
+    let is = |name: &str, value: &str| var(name).as_deref() == Some(value);
+    let session = var("ROMEVI_LAUNCHER_PIPE").is_some() && var("ROMEVI_LAUNCHER_SECRET").is_some();
+    let online = is("ROMEVI_ENABLED", "1");
+    let single_player =
+        is("ROMEVI_SINGLE_PLAYER", "1") && !online && var("ROMEVI_GAME_MODE").is_none();
+    session && (online || single_player)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::launcher_started;
+
+    /// Whether a start with `vars` (and the launcher's pipe and secret when `session`) runs.
+    fn starts(session: bool, vars: &[(&str, &str)]) -> bool {
+        let mut all = vars.to_vec();
+        if session {
+            all.push(("ROMEVI_LAUNCHER_PIPE", r"\\.\pipe\romevi-x"));
+            all.push(("ROMEVI_LAUNCHER_SECRET", "ab"));
+        }
+        launcher_started(|name| {
+            all.iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, v)| (*v).to_owned())
+        })
+    }
+
+    #[test]
+    fn only_the_launchers_online_or_single_player_start_runs() {
+        // Online, with the framework; the plain game the launcher's developer mode starts.
+        assert!(starts(true, &[("ROMEVI_ENABLED", "1")]));
+        assert!(starts(true, &[("ROMEVI_SINGLE_PLAYER", "1")]));
+        // Neither said, or no launcher session: refused.
+        assert!(!starts(true, &[]));
+        assert!(!starts(false, &[("ROMEVI_ENABLED", "1")]));
+        assert!(!starts(false, &[("ROMEVI_SINGLE_PLAYER", "1")]));
+        let pipe_only = [("ROMEVI_SINGLE_PLAYER", "1"), ("ROMEVI_LAUNCHER_PIPE", "p")];
+        assert!(!starts(false, &pipe_only));
+        // Single player is never an online mode.
+        let free_roam = [
+            ("ROMEVI_SINGLE_PLAYER", "1"),
+            ("ROMEVI_GAME_MODE", "free-roam"),
+        ];
+        assert!(!starts(true, &free_roam));
+        assert!(!starts(true, &[("ROMEVI_SINGLE_PLAYER", "0")]));
     }
 }

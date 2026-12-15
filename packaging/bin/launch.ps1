@@ -3,13 +3,22 @@
 # its session in the environment (ROMEVI_LAUNCHER_PIPE, ROMEVI_LAUNCHER_SECRET, ROMEVI_SERVER,
 # ROMEVI_SERVER_WORLD); without the launcher the program refuses to start. -SeriesS makes the
 # game see an Xbox Series S, -Intro keeps the game's intro video. -Multiplayer is accepted for
-# older launchers: online free-roam is the only mode.
+# older launchers: online free-roam is the default mode.
+#
+# -SinglePlayer starts the plain game instead (the launcher's developer mode, "Launch
+# single-player"): the same runtime, options, settings, keys and shader cache, but no ROME VI
+# framework (framework\romevi-client.dll is not loaded and need not be there), no server and no
+# free-roam: the game's own menu and story. Its saves are the game's own, in data\, which online
+# runs never write. The launcher still starts it with its private pipe (ROMEVI_LAUNCHER_PIPE,
+# ROMEVI_LAUNCHER_SECRET), and ROMEVI_SINGLE_PLAYER=1 tells the runtime to start without the
+# framework; every other ROMEVI_ variable is taken out.
 #
 # The game's folder is read from game-dir.txt, the options that take effect at a start from
 # options.ini (below), both in the package's folder, at each launch. The game's own settings,
 # which can change while it runs, are in preferences\7952987A\settings.ini, and the mouse and
 # keyboard keys in bindings.ini: the game reads both and applies a change at once where it can.
-# The online saves (data-online\), the persistent preferences (preferences\) and the log
+# The online saves (data-online\), the single-player saves (data\), the persistent preferences
+# (preferences\, the game's settings, shared by both) and the log
 # (logs\play.log, written anew at each launch) stay there too. The shader and pipeline cache is
 # the folder the launcher names in ROMEVI_CACHE_DIR, one for each of its channels and shared by
 # that channel's builds (every part of it is keyed by the runtime that wrote it, so a new build
@@ -18,12 +27,14 @@
 # -PrepareShaders translates the game's shaders into the shader cache with the same environment
 # as a launch, and with -Pipelines also builds their pipelines (bin\prepare-shaders.ps1 starts
 # this); its progress lines (PROGRESS done/total) go to the output. -Check reads options.ini and
-# prints the environment and the arguments the game would start with, without starting it.
+# prints the environment (the launcher's secret only as set), the framework DLL and the arguments
+# the game would start with, without starting it.
 # -WriteFeatures <file> writes what this package offers the launcher (features.json) and stops.
 param(
     [switch]$Intro,
     [switch]$SeriesS,
     [switch]$Multiplayer,
+    [switch]$SinglePlayer,
     [switch]$PrepareShaders,
     [switch]$Pipelines,
     [ValidateRange(0, 256)][int]$Jobs = 0,
@@ -70,8 +81,8 @@ $options = [ordered]@{
 }
 
 # What the package offers the launcher: the settings changed while the game runs, the options
-# above, shader preparation, the runtimes list, and that the shader cache is the folder the
-# launcher names in ROMEVI_CACHE_DIR.
+# above, shader preparation, the runtimes list, that the shader cache is the folder the
+# launcher names in ROMEVI_CACHE_DIR, and the plain game without the framework (-SinglePlayer).
 if ($WriteFeatures) {
     $features = [ordered]@{
         format                 = 1
@@ -85,6 +96,7 @@ if ($WriteFeatures) {
         prepare_shaders_script = 'bin/prepare-shaders.ps1'
         runtimes               = 'bin/runtimes.json'
         cache_from_launcher    = $true
+        single_player          = $true
         options                = $options
     }
     $json = $features | ConvertTo-Json -Depth 6
@@ -152,7 +164,10 @@ if (-not (Test-Path $title)) { throw "no game at ${title}: choose the game folde
 
 $program = Join-Path $bin 'larp-multiplayer.exe'
 if (-not (Test-Path -LiteralPath $program)) { throw "no game client at $program" }
-if (-not $PrepareShaders) {
+if ($SinglePlayer -and $Multiplayer) { throw '-SinglePlayer and -Multiplayer: choose one' }
+# Online needs the framework; single player starts without it.
+$online = -not ($PrepareShaders -or $SinglePlayer)
+if ($online) {
     if (-not $env:ROMEVI_CLIENT_DLL) { $env:ROMEVI_CLIENT_DLL = Join-Path $here 'framework\romevi-client.dll' }
     if (-not (Test-Path -LiteralPath $env:ROMEVI_CLIENT_DLL)) { throw 'The ROME VI client DLL (framework\romevi-client.dll) is missing.' }
 }
@@ -187,7 +202,9 @@ $cache = "$env:ROMEVI_CACHE_DIR".Trim()
 if (-not $cache) { $cache = Join-Path $here 'cache' }
 elseif (-not [IO.Path]::IsPathRooted($cache)) { $cache = Join-Path $here $cache }
 $env:LARP_CACHE_DIR = $cache
-$env:LARP_DATA_DIR = Join-Path $here 'data-online'
+# The saves: online runs' in data-online\ (each run a fresh folder under it), the game's own
+# single-player saves in data\.
+$env:LARP_DATA_DIR = Join-Path $here $(if ($SinglePlayer -and -not $PrepareShaders) { 'data' } else { 'data-online' })
 # The runtimes beside the program (scripts\get-runtimes.ps1 fetched them for the package).
 $env:LARP_DLSS_PATH = Join-Path $bin 'dlss'
 $env:LARP_FSR_PATH = Join-Path $bin 'fsr'
@@ -221,11 +238,22 @@ if ($opt.ds_lightbar -notin 'default', 'dynamic') { $env:LARP_DS_LIGHTBAR = $opt
 if ($opt.ds_haptics -eq 'off') { $env:LARP_DS_HAPTICS = '0' }
 if ($opt.overlay_theme -ne 'default') { $env:LARP_OVERLAY_THEME = $opt.overlay_theme -replace ',', ';' }
 
-if (-not $PrepareShaders) {
+if ($SinglePlayer -and -not $PrepareShaders) {
+    # The plain game: of the ROMEVI_ variables only the launcher's pipe and its secret stay (the
+    # runtime starts only from the launcher), with the switch that says no framework is wanted.
+    Get-ChildItem env:ROMEVI_* | Where-Object { $_.Name -notin 'ROMEVI_LAUNCHER_PIPE', 'ROMEVI_LAUNCHER_SECRET' } |
+        ForEach-Object { Remove-Item "env:$($_.Name)" }
+    $env:ROMEVI_SINGLE_PLAYER = '1'
+} elseif (-not $PrepareShaders) {
+    # Online: a stray single-player switch from the shell never reaches the game.
+    Remove-Item env:ROMEVI_SINGLE_PLAYER -ErrorAction SilentlyContinue
     $env:ROMEVI_ENABLED = '1'
     $env:ROMEVI_GAME_MODE = 'free-roam'
     if (-not $env:ROMEVI_HOME) { $env:ROMEVI_HOME = Join-Path $here 'framework\home' }
-    # Local preferences (the game's settings) persist across fresh online runs; saves do not.
+}
+if (-not $PrepareShaders) {
+    # Local preferences (the game's settings, settings.ini) are the same for single player and
+    # online, and persist across fresh online runs; online saves do not.
     $env:ROMEVI_PREFERENCES_DIR = $preferences
     $env:ROMEVI_PREFERENCE_CONTAINERS = '7952987A:SettingsProfileSettings'
     $offline = Join-Path $here 'data'
@@ -247,6 +275,11 @@ if ($PrepareShaders) {
 
 if ($Check) {
     Get-ChildItem env:LARP_* | Sort-Object Name | ForEach-Object { Write-Output "$($_.Name)=$($_.Value)" }
+    # The launcher's secret is never printed, only that it is there.
+    Get-ChildItem env:ROMEVI_* | Sort-Object Name | ForEach-Object {
+        Write-Output "$($_.Name)=$(if ($_.Name -eq 'ROMEVI_LAUNCHER_SECRET') { '(set)' } else { $_.Value })"
+    }
+    Write-Output "framework: $(if ($online) { $env:ROMEVI_CLIENT_DLL } else { 'none' })"
     Write-Output "args: $($args_ -join ' ')"
     exit 0
 }
@@ -260,7 +293,7 @@ if ($PrepareShaders) {
     exit $LASTEXITCODE
 }
 $log = Join-Path $logs 'play.log'
-Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })"
+Write-Host "game: $title, as an Xbox Series $(if ($SeriesS) { 'S' } else { 'X' })$(if ($SinglePlayer) { ', single player (no framework), saves in data\' })"
 $set = @($options.Keys | Where-Object { $opt[$_] -ne 'default' } | ForEach-Object { "$_=$($opt[$_])" })
 Write-Host "options.ini: $(if ($set.Count) { $set -join ', ' } else { 'nothing set' })"
 Write-Host "log:  $log"

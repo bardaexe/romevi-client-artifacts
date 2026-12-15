@@ -2,8 +2,8 @@
 .SYNOPSIS
 Tests packaging\bin\launch.ps1 without the game: what each options.ini key sets, that an unknown
 key or value stops the launch, the features.json it writes, the shader cache folder (the
-launcher's ROMEVI_CACHE_DIR, else the package's cache\), and the one-time move of the frame-rate
-cap into settings.ini.
+launcher's ROMEVI_CACHE_DIR, else the package's cache\), -SinglePlayer (no framework and no online
+variables, the saves in data\), and the one-time move of the frame-rate cap into settings.ini.
 
 .DESCRIPTION
 Builds a pretend package in a temporary folder (empty game and framework files; hostname.exe as
@@ -125,6 +125,49 @@ try {
     if ($got.Args -notlike '*--stream-budget 2000 --card-budget 6000 --') { Fail "arguments: $($got.Args)" }
     if ($got.Args -like '*-skipToIIS*') { Fail 'intro = play still skips the intro' }
 
+    # -SinglePlayer: the plain game. No framework (none needed), none of the online variables (only
+    # the launcher's pipe and secret, the secret never printed), the single-player saves in data\,
+    # the same shader cache, options and arguments.
+    Set-Content $ini 'vsync = on'
+    $dll = Join-Path $pkg 'framework\romevi-client.dll'
+    $secret = 'ab' * 32
+    $online = @{ ROMEVI_LAUNCHER_PIPE = '\\.\pipe\romevi-test'; ROMEVI_LAUNCHER_SECRET = $secret; ROMEVI_SERVER = '127.0.0.1:30120'
+        ROMEVI_TELEMETRY = '1'; ROMEVI_GAME_MODE = 'free-roam'; ROMEVI_SERVER_WORLD = 'a' * 32; ROMEVI_PAGES_STRICT_HANDLES = '1'
+        ROMEVI_CACHE_DIR = $shared; ROMEVI_SINGLE_PLAYER = '1' }
+    try {
+        foreach ($k in $online.Keys) { Set-Item "env:$k" $online[$k] }
+        Remove-Item -LiteralPath $dll
+        $r = Invoke-Launch @('-Check', '-SinglePlayer')
+        if ($r.Code -ne 0) { Fail "-SinglePlayer -Check failed: $($r.Lines -join ' ')" }
+        $vars = @{}
+        foreach ($line in $r.Lines) { if ($line -match '^((LARP|ROMEVI)_[A-Z0-9_]+)=(.*)$') { $vars[$Matches[1]] = $Matches[3] } }
+        if ($vars['LARP_DATA_DIR'] -ne (Join-Path $pkg 'data')) { Fail "single player's LARP_DATA_DIR is $($vars['LARP_DATA_DIR'])" }
+        if ($vars['LARP_CACHE_DIR'] -ne $shared) { Fail "single player's LARP_CACHE_DIR is $($vars['LARP_CACHE_DIR'])" }
+        if ($vars['LARP_VSYNC'] -ne '1') { Fail 'single player does not take options.ini' }
+        $romevi = @($vars.Keys | Where-Object { $_ -like 'ROMEVI_*' } | Sort-Object)
+        $want = @('ROMEVI_LAUNCHER_PIPE', 'ROMEVI_LAUNCHER_SECRET', 'ROMEVI_PREFERENCE_CONTAINERS', 'ROMEVI_PREFERENCES_DIR', 'ROMEVI_SINGLE_PLAYER')
+        if (($romevi -join ',') -ne ($want -join ',')) { Fail "single player's ROMEVI_ variables: $($romevi -join ', ')" }
+        if ($vars['ROMEVI_SINGLE_PLAYER'] -ne '1' -or $vars['ROMEVI_LAUNCHER_SECRET'] -ne '(set)') { Fail 'single player''s switch or secret line' }
+        if (($r.Lines -join ' ') -like "*$secret*") { Fail '-Check printed the launcher''s secret' }
+        if ($r.Lines -notcontains 'framework: none') { Fail "single player names a framework: $($r.Lines -join ' ')" }
+        if (($r.Lines | Where-Object { $_ -like 'args: *' }) -notlike 'args: run *--execute -- -skipToIIS') { Fail 'single player''s arguments' }
+        # Online without the framework stops; with it, the online variables and no single-player switch.
+        $r = Invoke-Launch @('-Check')
+        if ($r.Code -eq 0 -or ($r.Lines -join ' ') -notlike '*client DLL*') { Fail 'online started without the framework' }
+        $r = Invoke-Launch @('-Check', '-SinglePlayer', '-Multiplayer')
+        if ($r.Code -eq 0) { Fail '-SinglePlayer with -Multiplayer was taken' }
+        New-Item -ItemType File $dll | Out-Null
+        $r = Invoke-Launch @('-Check')
+        if ($r.Code -ne 0) { Fail "online -Check failed: $($r.Lines -join ' ')" }
+        foreach ($line in 'ROMEVI_ENABLED=1', 'ROMEVI_GAME_MODE=free-roam', "LARP_DATA_DIR=$(Join-Path $pkg 'data-online')", "framework: $dll") {
+            if ($r.Lines -notcontains $line) { Fail "online -Check lacks $line" }
+        }
+        if (@($r.Lines | Where-Object { $_ -like 'ROMEVI_SINGLE_PLAYER=*' }).Count) { Fail 'online keeps ROMEVI_SINGLE_PLAYER' }
+    } finally {
+        foreach ($k in $online.Keys) { Remove-Item "env:$k" -ErrorAction SilentlyContinue }
+        if (-not (Test-Path -LiteralPath $dll)) { New-Item -ItemType File $dll | Out-Null }
+    }
+
     # Unknown keys and values stop the launch, naming what is taken.
     Assert-Throws @('no_such_option = 1') 'not an option'
     Assert-Throws @('vsync') 'not an option'
@@ -147,6 +190,7 @@ try {
     if ($f.format -ne 1 -or -not $f.settings_live -or -not $f.bindings_live -or $f.menu_keys -or -not $f.prepare_shaders) { Fail 'features.json flags' }
     if (($f.perf_overlay -join ',') -ne 'off,simple,advanced') { Fail 'features.json perf_overlay' }
     if ($f.cache_from_launcher -ne $true) { Fail 'features.json cache_from_launcher' }
+    if ($f.single_player -ne $true) { Fail 'features.json single_player' }
     $keys = @($f.options.PSObject.Properties.Name)
     foreach ($c in $cases) {
         $key = ($c[0] -split '=')[0].Trim()
