@@ -27,11 +27,17 @@ in its first lines.
 5. **Keep notices.** Do not remove or change copyright, license or credit lines. A new source
    file starts with the copyright and `SPDX-License-Identifier` lines of its path
    (`python scripts/check-licenses.py --fix` adds them).
-6. **AI-assisted code** is welcome if you have read it, understand it, and can make the
+6. **No magic numbers.** A number whose meaning is not obvious gets a named constant with a
+   short comment saying what it is (for game offsets and hashes, also where it comes from).
+   Obvious numbers (0, 1, a clear index, a loop step) can stay.
+7. **No cryptic short names.** Names say what the thing is. Do not bind a long path or value to
+   a short name to save typing (not `D = rust.machine.defines`); imports are fine, cryptic
+   aliases are not.
+8. **AI-assisted code** is welcome if you have read it, understand it, and can make the
    promises in the agreement for it.
-7. **Security problems** are reported privately, not in a public issue: through "Report a
+9. **Security problems** are reported privately, not in a public issue: through "Report a
    vulnerability" on the repository's Security tab, or the support page of the ROME VI portal.
-8. Tests pass (`cargo test --release --locked -p larp-hle -p larp-loader --lib`) and `python scripts/check-licenses.py` passes before review.
+10. Tests pass (`cargo test --release --locked -p larp-hle -p larp-loader --lib`) and `python scripts/check-licenses.py` passes before review.
 
 ## Sign-off
 
