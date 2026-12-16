@@ -86,11 +86,10 @@ and publishes it on the ROME VI portal's Downloads page:
   `scripts/Get-GStreamer.ps1`; only open codecs are shipped, and AAC sound
   is decoded by Windows;
 - the licenses and credits: `LICENSE` (the GNU General Public License),
-  `LICENSE.md`, `TRADEMARKS.md`, `NOTICE.md`, `SOURCE.txt` (the
+  `LICENSE.md`, `ADDITIONAL-TERMS.md`, `NOTICE.md`, `SOURCE.txt` (the
   runtime and framework commits of the build), `licenses/` (the vendored
   libraries' notices and a `THIRD-PARTY-LICENSES` file for each program),
-  and `framework/LICENSE`, `framework/NOTICE.md`, `framework/TRADEMARKS.md`
-  and `framework/LICENSES/`
+  and `framework/LICENSE`, `framework/NOTICE.md` and `framework/LICENSES/`
   for the framework.
 
 VODKA's launcher and updater are not built or shipped, and nothing in the
@@ -118,30 +117,26 @@ Carrying ROME VI onto a newer VODKA: [docs/UPDATING-BASE.md](docs/UPDATING-BASE.
 
 ## License
 
-The game runtime is free software: you can redistribute it and/or modify it
-under the terms of the GNU General Public License as published by the Free
-Software Foundation, either version 3 of the License, or (at your option) any
-later version, as VODKA and larp are, and as all of ROME VI is: see
-[LICENSE](LICENSE) (the license text) and [LICENSE.md](LICENSE.md) (which
-paths it covers; the vendored libraries keep their own licenses). Each
-binary release is published with the complete source of that build: the
-package's `SOURCE.txt` names the runtime and framework commits, tagged in
-their repositories. The names "ROME VI" and "Rage Online Modding Engine VI"
-and the ROME VI logos are not covered by the GPL: see
-[TRADEMARKS.md](TRADEMARKS.md).
+The game runtime is free software under the GNU General Public License,
+version 3 or later, as VODKA and larp are: see [LICENSE](LICENSE) (the
+license text), [LICENSE.md](LICENSE.md) (which paths it covers; the vendored
+libraries keep their own licenses) and [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md)
+(credits kept, changed versions marked, no rights in the ROME VI name for
+ROME VI's own changes). Each binary release is published with the complete
+source of that build: the package's `SOURCE.txt` names the runtime and
+framework commits, tagged in their repositories.
 
 ## Credits
 
-The runtime is the work of VODKA (skuza and contributors), larp and every
-project they build on: VIctory, Darner, Community Enhanced larp,
-VI-Ultrawide, OceanDrive, GIMZZY, DropItLikeItsHot, MiniXS, Boxon, upstream
-larp, larp-weather-fix, jaxe and others. [NOTICE.md](NOTICE.md) credits each
-of them (VODKA's own credits copied whole from
-[docs/UPSTREAM-README.md](docs/UPSTREAM-README.md)), the vendored libraries,
-and lists the files ROME VI changed. Each package also has a
-`THIRD-PARTY-LICENSES` file for the Rust libraries it is built with.
+[NOTICE.md](NOTICE.md) credits VODKA, larp and every project VODKA credits
+(copied whole from [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md)), the
+vendored libraries, and lists the files ROME VI changed. Each package also
+has a `THIRD-PARTY-LICENSES` file for the Rust libraries it is built with.
 Contributions are welcome under the same license: see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-ROME VI is not affiliated with, approved or endorsed by the publisher of the
-game it works with.
+## Trademarks
+
+"ROME VI" and the ROME VI logos are not licensed by the GNU General Public
+License or any other license here. ROME VI is not affiliated with, approved
+or endorsed by the publisher of the game it works with.
