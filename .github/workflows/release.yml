@@ -336,10 +336,10 @@ jobs:
             fi
             cp romevi-server/target/release/romevi-nui.exe "$out/framework/nui/romevi-nui.exe"
           fi
-          cp LICENSE LICENSE.md ADDITIONAL-TERMS.md NOTICE.md README.md CHANGELOG.md "$out/"
+          cp LICENSE LICENSE.md TRADEMARKS.md NOTICE.md README.md CHANGELOG.md "$out/"
           # The framework's license map, notices and license texts (romevi-server).
           if [ -f romevi-server/NOTICE.md ]; then
-            cp romevi-server/LICENSE romevi-server/NOTICE.md romevi-server/ADDITIONAL-TERMS.md "$out/framework/"
+            cp romevi-server/LICENSE romevi-server/NOTICE.md romevi-server/TRADEMARKS.md "$out/framework/"
             cp -r romevi-server/LICENSES "$out/framework/LICENSES"
           fi
           # Where the complete source of this build is (GPL section 6).

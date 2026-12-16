@@ -1,22 +1,17 @@
-# ROME VI game runtime: notices and credits
+# ROME VI game runtime: credits and notices
 
 Copyright (c) 2026 ROME VI and the ROME VI contributors, for ROME VI's changes. The runtime
 itself is the work of the VODKA, larp and earlier authors credited below.
 
+The runtime is free software under the GNU General Public License, version 3 or later
+(`LICENSE`, the map in `LICENSE.md`), except the vendored libraries listed below, which keep
+their own licenses. This file names everyone whose work is in it, says what and where, and keeps
+the notices their licenses ask for. It is shipped inside every game client package.
+
 ROME VI (Rage Online Modding Engine VI) is not affiliated with, approved or endorsed by the
 publisher of the game it works with. All game names and marks belong to their owners.
 
-This file is shipped inside every game client package.
-
-## License of this component
-
-Every path in this repository is under the GNU General Public License, version 3 or later
-(`LICENSE`, the map in `LICENSE.md`, and `ADDITIONAL-TERMS.md` for ROME VI's changes), except
-the vendored libraries listed below, which keep their own licenses. The complete source of
-every published build is in this repository at the tag of that build; the package's
-`SOURCE.txt` names the commits.
-
-## Where this runtime comes from
+## Credits
 
 This repository is a port of **VODKA** by skuza and contributors
 (https://github.com/skuza-oss/vodka), version 0.5.5 (commit `8c65543`), later versions as
@@ -26,8 +21,16 @@ own README is kept in `docs/UPSTREAM-README.md`.
 | Project and authors | What is used | License |
 |---|---|---|
 | **VODKA** by skuza and contributors, https://github.com/skuza-oss/vodka | The code base this runtime is a port of | GPL-3.0-or-later |
-| **larp** (CNF build) and its contributors | VODKA's own base | GPL-3.0-or-later |
+| **larp** (CNF build) and its contributors, and upstream **larpcity/larp** (LarpCity) | VODKA's own base, and the improvements VODKA and ROME VI ported from upstream (for example the mods folder, `apps/larp/src/mods.rs`; USB haptics; the pipeline manifest, `crates/larp-gpu/src/pipeline/manifest.rs`; the fence wait) | GPL-3.0-or-later |
 | **AutumnSoftwares** | The first import of the host port into this repository (7 December 2026) | GPL-3.0-or-later |
+| The projects VODKA credits (below): **VIctory**, **XCL**, **Darner**, **Community Enhanced larp**, **VI-Ultrawide**, **Universal MFG-Unlocker**, **OceanDrive**, **GIMZZY**, **DropItLikeItsHot**, **MiniXS**, **Boxon** | As VODKA's credits say | As each says |
+| **VIda** and **ZiZc3's VI-Patch** (https://github.com/ZiZc3/VI-Patch), by way of Darner | The post-processing strips (depth of field, vignette, dark edges): `crates/larp-shader/src/emit/postfx.rs`, `crates/larp-game/src/hooks.rs` | As Darner carries them (GPL-3.0-or-later) |
+| **Darner / bandaid** | HDR output: `crates/larp-gpu/src/hdr.rs`; the hot-guard of `crates/larp-gpu/src/watch.rs` | GPL-3.0-or-later |
+| **larp-weather-fix** by sov87, https://github.com/sov87/larp-weather-fix | Commit `4a675df`: the weather fix, `apps/larp/src/weather.rs` and its hooks in `crates/larp-game/src/hooks.rs` | GPL-3.0-or-later |
+| **SAS CNF LARP LAUNCHER** 1.4.2 by SASKOMANDO (commit `3c3ed03`), by way of larpcity/larp #3362 | A title hook fix: `apps/larp/src/hooks.rs`, `crates/larp-game/src/hooks.rs` | GPL-3.0 |
+| **jaxe** by MrEikka | XeSS frame generation: `crates/larp-gpu/src/xefg.rs`, from `crates/jaxe-gpu/src/xefg.rs` | GPL-3.0 |
+| **DropItLikeItsHot** (DILIH) by RicerBoy | Culling first, `crates/larp-gpu/src/cullfirst.rs`, and the filled texture levels, `crates/larp-gpu/src/texevents.rs` | GPL-3.0-or-later |
+| **VI-Ultrawide** by outcome, https://github.com/outcome/VI-Ultrawide | Version 0.1.9 (commit `2368fc4`), built in as `crates/larp-ultrawide/` | MIT, Copyright (c) 2026 PicaroDL (notice below) |
 | **ROME VI and the ROME VI contributors** | The host integration and the changes listed below | GPL-3.0-or-later |
 
 ## VODKA's credits
@@ -55,12 +58,14 @@ VODKA is licensed under **GPL-3.0-or-later**. Third-party source retains its ups
 | D3D12 Memory Allocator, Copyright (c) 2019-2026 Advanced Micro Devices, Inc. | `crates/larp-gpu/d3d12ma/` | MIT (`LICENSE.txt`, `NOTICES.txt` beside it; shipped in `licenses/`) |
 | libdeflate 1.27, Copyright 2016 Eric Biggers, Copyright 2024 Google LLC | `third-party/libdeflate-1.27/` | MIT (`COPYING`) |
 | Opus 1.5.2, Copyright 2001-2023 Xiph.Org, Skype Limited, Octasic and others | `third-party/opus-1.5.2/` | BSD-3-Clause (`COPYING`) |
-| VI-Ultrawide v0.1.9 by outcome | `crates/larp-ultrawide/` | As upstream states; `CREDITS.txt` kept and shipped |
+| VI-Ultrawide v0.1.9 by outcome | `crates/larp-ultrawide/` | MIT, Copyright (c) 2026 PicaroDL (notice below); `CREDITS.txt` kept and shipped |
 | The Rust libraries in `Cargo.lock` | Built into the program | Their own licenses: `THIRD-PARTY-LICENSES` in each package (generated at build time by `cargo about`) |
 
 Not in this repository, downloaded at install by `scripts/get-runtimes.ps1` with pinned
 hashes, each with its license file beside it: Direct3D 12 Agility SDK, DLSS, Streamline,
-FidelityFX, XeSS, SDL3 (Zlib), Universal MFG-Unlocker (MIT).
+FidelityFX, XeSS, SDL3 (Zlib), Universal MFG-Unlocker (MIT), and for older NVIDIA cards
+dlssg_for_sm86 by sdli1995 (https://github.com/sdli1995/dlssg_for_sm86, published without a
+license file).
 
 ## ROME VI's changes
 
@@ -121,3 +126,32 @@ Files added by ROME VI (and, for the first host port, AutumnSoftwares):
 - `scripts/release-notes.py`
 - `scripts/test-launch.ps1`
 - `scripts/test_next_build.py`
+
+## License texts
+
+The GPL is in `LICENSE`. The vendored libraries' texts are beside them (`LICENSE.md`) and in
+each package's `licenses/` folder.
+
+### MIT: VI-Ultrawide
+
+> MIT License
+>
+> Copyright (c) 2026 PicaroDL
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
