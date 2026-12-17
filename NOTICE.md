@@ -3,7 +3,7 @@
 Copyright (c) 2026 ROME VI and the ROME VI contributors, for ROME VI's changes. The runtime
 itself is the work of the VODKA, larp and earlier authors credited below.
 
-ROME VI (Rage Online Modding Engine VI) is not affiliated with, approved or endorsed by the
+ROME VI (Runtime Online Modding Engine VI) is not affiliated with, approved or endorsed by the
 publisher of the game it works with. All game names and marks belong to their owners.
 
 This file is shipped inside every game client package.
