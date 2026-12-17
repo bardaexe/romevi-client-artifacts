@@ -2,6 +2,7 @@
 // Changed by the ROME VI contributors, 2026 (NOTICE.md).
 
 use std::path::Path;
+use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 
@@ -88,6 +89,7 @@ pub fn run(
     larp_hle::modules::files::mount_at('G', title_dir);
     let temp = cfg.data_subdir(&format!("{:08X}/temp", title.id))?;
     larp_hle::modules::files::mount_at('T', &temp);
+    mount_streamed_assets();
     larp_hle::runtime::set_title(larp_hle::runtime::Title { storage, ..title });
     larp_hle::console::set(match console {
         Console::SeriesX => larp_hle::console::Console::SeriesX,
@@ -606,6 +608,44 @@ impl LoaderLock {
     }
 }
 
+/// The drive the ROME VI framework's streamed assets are mapped to, for the title.
+const ASSETS_DRIVE: char = 'R';
+/// The folder a server's streamed assets are placed in: the launcher's, or under the framework's
+/// home.
+const ASSETS_DIR: &str = "ROMEVI_ASSETS_DIR";
+/// Where the framework reads the assets drive from.
+const ASSETS_DRIVE_VAR: &str = "ROMEVI_ASSETS_DRIVE";
+
+/// Online with the ROME VI framework: its streamed assets' folder as drive `R:`, so the title
+/// opens them by short paths; the framework is told the letter by `ROMEVI_ASSETS_DRIVE`. Without a
+/// framework, or a folder that cannot be made, nothing is mounted (the framework then gives the
+/// host path).
+fn mount_streamed_assets() {
+    if std::env::var("ROMEVI_ENABLED").as_deref() != Ok("1") {
+        return;
+    }
+    let Some(folder) = assets_folder(|name| std::env::var_os(name)) else {
+        return;
+    };
+    if std::fs::create_dir_all(&folder).is_err() {
+        return;
+    }
+    larp_hle::modules::files::mount_at(ASSETS_DRIVE, &folder);
+    // SAFETY: set while the runtime is starting, before the framework and the title's threads,
+    // which read it later.
+    unsafe { std::env::set_var(ASSETS_DRIVE_VAR, format!("{ASSETS_DRIVE}:")) };
+}
+
+/// The streamed assets' folder, as `var` reads the environment: `ROMEVI_ASSETS_DIR` when it is
+/// absolute, else `<ROMEVI_HOME>/assets/mount` (the framework's own default).
+fn assets_folder(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let named = var(ASSETS_DIR).map(PathBuf::from).filter(|dir| dir.is_absolute());
+    named.or_else(|| {
+        let home = std::path::absolute(PathBuf::from(var("ROMEVI_HOME")?)).ok()?;
+        Some(home.join("assets").join("mount"))
+    })
+}
+
 /// Whether a `romevi-required` build was started by the ROME VI launcher, as `var` reads the
 /// environment: with its private pipe and secret (`ROMEVI_LAUNCHER_PIPE`,
 /// `ROMEVI_LAUNCHER_SECRET`), either online with the framework (`ROMEVI_ENABLED=1`, which then
@@ -623,7 +663,23 @@ fn launcher_started(var: impl Fn(&str) -> Option<String>) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::launcher_started;
+    use super::{assets_folder, launcher_started};
+
+    #[test]
+    fn the_assets_folder_is_the_launchers_or_under_the_home() {
+        let home = std::env::temp_dir().join("home");
+        let named = std::env::temp_dir().join("mount");
+        let both = |name: &str| match name {
+            "ROMEVI_ASSETS_DIR" => Some(named.clone().into_os_string()),
+            "ROMEVI_HOME" => Some(home.clone().into_os_string()),
+            _ => None,
+        };
+        assert_eq!(assets_folder(both), Some(named.clone()));
+        let home_only = |name: &str| (name == "ROMEVI_HOME").then(|| home.clone().into_os_string());
+        assert_eq!(assets_folder(home_only), Some(home.join("assets").join("mount")));
+        let relative = |name: &str| (name == "ROMEVI_ASSETS_DIR").then(|| "mount".into());
+        assert_eq!(assets_folder(relative), None);
+    }
 
     /// Whether a start with `vars` (and the launcher's pipe and secret when `session`) runs.
     fn starts(session: bool, vars: &[(&str, &str)]) -> bool {
