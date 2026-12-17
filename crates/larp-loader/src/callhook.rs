@@ -393,4 +393,28 @@ mod tests {
         assert_eq!(back.iter().map(|b| b.0).collect::<Vec<_>>(), [42, 15]);
         assert_eq!(back[0].1, seen[0].ret);
     }
+
+    /// The argument an entry hook gives the routine in place of the caller's second one.
+    const CHANGED_ARGUMENT: u64 = 100;
+
+    unsafe extern "C" fn change_second_argument(regs: *mut Regs) {
+        // SAFETY: the thunk's saved registers.
+        unsafe { (*regs).rdx = CHANGED_ARGUMENT };
+    }
+
+    #[test]
+    fn an_entry_hook_can_change_an_argument() {
+        // push rsi; push rdi; push rbx; sub rsp,0x20 | lea rax,[rcx+rdx] |
+        // add rsp,0x20; pop rbx; pop rdi; pop rsi; ret
+        let prologue = [0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20];
+        let mut code = prologue.to_vec();
+        code.extend([0x48, 0x8D, 0x04, 0x11, 0x48, 0x83, 0xC4, 0x20, 0x5B, 0x5F, 0x5E, 0xC3]);
+        let entry = code_page(change_second_argument as *const () as usize, &code);
+        // SAFETY: our page, not running.
+        unsafe { hook_entry(entry, &prologue, change_second_argument) }.unwrap();
+        let f: extern "C" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(entry) };
+        // The routine adds its two arguments: it sees the hook's second one, not the caller's.
+        assert_eq!(f(40, 2), 40 + CHANGED_ARGUMENT);
+        assert_eq!(f(7, 8), 7 + CHANGED_ARGUMENT);
+    }
 }
