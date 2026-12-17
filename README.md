@@ -1,6 +1,6 @@
 # ROME VI game client runtime (VODKA port)
 
-ROME VI (Rage Online Modding Engine VI) is a multiplayer mod: players join a
+ROME VI (Runtime Online Modding Engine VI) is a multiplayer mod: players join a
 dedicated server's free-roam world, and what happens there comes from the
 resources the server owner adds. This repository is the Windows game runtime
 the ROME VI launcher starts. It is a port of
