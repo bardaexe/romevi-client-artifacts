@@ -1,11 +1,11 @@
 name: Client release
 
 # Each push to a channel's branch builds the game client and publishes it on the portal's
-# Downloads page (product "client") on that channel: main is Release, and beta, alpha and dev are
-# their own channels (Dev is shown and served only to the developer role). The launcher installs
+# Downloads page (product "client") on that channel: main is Release and dev is Dev (shown and
+# served only to the developer role). The launcher installs
 # each channel's newest build from there. Builds are numbered 1, 2, 3, ... with one count across
 # the channels (scripts/next-build.py, from the portal's list of every client release): a build
-# goes to Dev first, and the same commit pushed on to Alpha, Beta and Release keeps its number
+# goes to Dev first, and the same commit pushed on to Release keeps its number
 # and is built from the same framework commit. The package is the runtime from this repository (ROME VI's port of VODKA,
 # built with `romevi-required`: it starts only from the ROME VI launcher), the runtimes it loads
 # (scripts/get-runtimes.ps1: publisher downloads checked against pinned SHA-256 hashes and
@@ -17,7 +17,7 @@ name: Client release
 
 on:
   push:
-    branches: [main, beta, alpha, dev]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
 
@@ -78,8 +78,6 @@ jobs:
           # The channel this branch publishes to; anything else (a pull request) only builds.
           case "${{ github.event_name }}:${{ github.ref }}" in
             push:refs/heads/main | workflow_dispatch:refs/heads/main) channel=release ;;
-            push:refs/heads/beta | workflow_dispatch:refs/heads/beta) channel=beta ;;
-            push:refs/heads/alpha | workflow_dispatch:refs/heads/alpha) channel=alpha ;;
             push:refs/heads/dev | workflow_dispatch:refs/heads/dev) channel=dev ;;
             *) channel= ;;
           esac
@@ -125,7 +123,7 @@ jobs:
           name: client-notes
           path: notes.md
 
-  # A build promoted to Alpha, Beta or Release (the same commit, number and framework as the
+  # A build promoted to Release (the same commit, number and framework as the
   # channel's before) is not built again: the package an earlier run of this commit made is
   # taken from that run (GitHub keeps a run's files 90 days), checked by its VERSION.txt (the
   # build number, this commit and the framework commit), and published as it is. When no
@@ -227,8 +225,7 @@ jobs:
             romevi-server/target/release/romevi_client.dll
             romevi-server/target/release/romevi_script_plugin.dll
           key: framework-${{ steps.framework.outputs.commit }}
-      # The dev channel skips the tests to ship faster; Release, beta, alpha and pull requests run
-      # them. Code a cache brought back was tested when it was built.
+      # The dev channel skips the tests to ship faster; Release and pull requests run them. Code a cache brought back was tested when it was built.
       - name: Test the runtime host
         if: github.ref != 'refs/heads/dev' && steps.runtime.outputs.cache-hit != 'true'
         run: cargo test --release --locked -p larp-hle -p larp-loader --lib

@@ -6,7 +6,7 @@ name: Licenses
 
 on:
   push:
-    branches: [dev, alpha, beta, main]
+    branches: [dev, main]
   pull_request:
   workflow_dispatch:
 
