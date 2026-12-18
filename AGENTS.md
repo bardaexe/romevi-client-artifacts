@@ -34,8 +34,8 @@ with a hard rule, the rule wins: stop and say so in your answer.
    says so in its first lines ("Changed by the ROME VI contributors, 2026") and is listed in
    `NOTICE.md`; a new file starts with its copyright and SPDX lines
    (`python scripts/check-licenses.py --fix`). The vendored libraries are not edited here.
-3. **Never promote `dev`.** Work happens on `dev`. Merging or pushing `dev` into `alpha`, `beta`
-   or `main` is a release, and only the owner does it.
+3. **Never promote `dev`.** Work happens on `dev`. Merging or pushing `dev` into `main` is a
+   release, and only the owner does it.
 4. **The seam is a contract.** The host ABI (`romevi_host/abi.rs`: struct sizes, field order,
    `HOST_VERSION`, the exported names) must match the framework built from romevi-server
    (`crates/romevi-abi`). Change both sides together, never one.
@@ -78,7 +78,7 @@ python scripts/check-licenses.py
   in parallel.
 - Commit everything you change, in focused commits whose message says what and why. Outside
   contributors sign off (CONTRIBUTING.md).
-- **Push only when the owner asks.** A push to `dev`, `alpha`, `beta` or `main` builds and
+- **Push only when the owner asks.** A push to `dev` or `main` builds and
   publishes a client release on that channel (`.github/workflows/release.yml`). If the owner wants
   a push that must not build, the commit message carries `[skip ci]`.
 
