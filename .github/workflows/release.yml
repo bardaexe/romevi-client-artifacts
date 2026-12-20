@@ -3,9 +3,9 @@ name: Client release
 # Each push to a channel's branch builds the game client and publishes it on the portal's
 # Downloads page (product "client") on that channel: main is Release and dev is Dev (shown and
 # served only to the developer role). The launcher installs
-# each channel's newest build from there. Builds are numbered 1, 2, 3, ... with one count across
-# the channels (scripts/next-build.py, from the portal's list of every client release): a build
-# goes to Dev first, and the same commit pushed on to Release keeps its number
+# each channel's newest build from there. Builds are versioned X.Y.Z with one count across the
+# channels (scripts/next-build.py, from the portal's list of every client release): a build
+# goes to Dev first, and the same commit pushed on to Release keeps its version
 # and is built from the same framework commit. The package is the runtime from this repository (ROME VI's port of VODKA,
 # built with `romevi-required`: it starts only from the ROME VI launcher), the runtimes it loads
 # (scripts/get-runtimes.ps1: publisher downloads checked against pinned SHA-256 hashes and
@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  # One release at a time across the channels, so two runs never take the same build number.
+  # One release at a time across the channels, so two runs never take the same version.
   group: ${{ github.event_name == 'pull_request' && format('client-pr-{0}', github.ref) || 'client-release' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -38,6 +38,9 @@ env:
   OPTIONAL_RUNTIMES: DLSSRR
   # The VODKA release this runtime is ported onto (docs/UPDATING-BASE.md).
   VODKA_BASE: 0.5.5 (skuza-oss/vodka 8c65543)
+  # The game client's version series (major.minor): the patch counts up within it on every new
+  # build. Raise it (0.2) to start a new series at .0; a series below a published version is refused.
+  VERSION_SERIES: "0.1"
 
 jobs:
   version:
@@ -73,13 +76,14 @@ jobs:
             push:refs/heads/dev | workflow_dispatch:refs/heads/dev) channel=dev ;;
             *) channel= ;;
           esac
-          python3 scripts/next-build.py client "$channel" "$GITHUB_SHA+$(git -C romevi-server rev-parse HEAD)" windows > picked
+          python3 -m unittest discover -s scripts -p "test_*.py"
+          python3 scripts/next-build.py --series "$VERSION_SERIES" client "$channel" "$GITHUB_SHA+$(git -C romevi-server rev-parse HEAD)" windows > picked
           grep -v '^previous=' picked >> "$GITHUB_OUTPUT"
           value() { sed -n "s/^$1=//p" picked; }
           source=$(value source)
           echo "framework=${source#*+}" >> "$GITHUB_OUTPUT"
           # The notes cover the commits since this channel's build before; the first build's,
-          # since the channel's last release numbered the old way (v* on Release, <channel>-v*).
+          # since the channel's last tagged release (v* on Release, <channel>-v*).
           previous=$(value previous)
           if [ -z "$previous" ]; then
             prefix=v
@@ -92,24 +96,24 @@ jobs:
           publish=false
           [ -n "$channel" ] && [ -z "$(value have)" ] && publish=true
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
-          echo "Client build $(value version) (${channel:-not published}, publish: $publish), from $source"
+          echo "Client $(value version) (${channel:-not published}, publish: $publish), from $source"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
       # The notes are the ones each commit's message carries (AGENTS.md, Patch notes).
       - name: Write the patch notes
         run: |
-          python scripts/release-notes.py "ROME VI game client" "build ${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
+          python scripts/release-notes.py "ROME VI game client" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v7
         with:
           name: client-notes
           path: notes.md
 
-  # A build promoted to Release (the same commit, number and framework as the
+  # A build promoted to Release (the same commit, version and framework as the
   # channel's before) is not built again: the package an earlier run of this commit made is
   # taken from that run (GitHub keeps a run's files 90 days), checked by its VERSION.txt (the
-  # build number, this commit and the framework commit), and published as it is. When no
+  # version, this commit and the framework commit), and published as it is. When no
   # earlier run has it, the Windows job builds it as usual.
   reuse:
     name: Reuse the promoted build
@@ -134,16 +138,16 @@ jobs:
             rm -rf earlier && mkdir earlier
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n romevi-client-windows -D earlier 2>/dev/null || continue
             info=$(unzip -p earlier/romevi-client-windows.zip VERSION.txt 2>/dev/null | tr -d '\r') || continue
-            if grep -qx "ROME VI game client build $VERSION" <<<"$info" \
+            if grep -qxF "ROME VI game client $VERSION" <<<"$info" \
               && grep -q "^runtime: $GITHUB_SHA " <<<"$info" \
               && grep -qx "framework: $FRAMEWORK" <<<"$info"; then
               mv earlier/romevi-client-windows.zip .
-              echo "Build $VERSION is run $id's package: published again, not rebuilt."
+              echo "Version $VERSION is run $id's package: published again, not rebuilt."
               reused=true
               break
             fi
           done
-          [ "$reused" = true ] || echo "No earlier run of this commit has build $VERSION's package: the Windows job builds it."
+          [ "$reused" = true ] || echo "No earlier run of this commit has version $VERSION's package: the Windows job builds it."
           echo "reused=$reused" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         if: steps.find.outputs.reused == 'true'
@@ -324,7 +328,7 @@ jobs:
           fi
           # Where the complete source of this build is (GPL section 6).
           {
-            echo "ROME VI game client build ${{ needs.version.outputs.version }}: complete source"
+            echo "ROME VI game client ${{ needs.version.outputs.version }}: complete source"
             echo
             echo "The game runtime (bin/) is free software under the GNU General Public License,"
             echo "version 3 or later. It was built from:"
@@ -339,7 +343,7 @@ jobs:
           cp crates/larp-gpu/d3d12ma/NOTICES.txt "$out/licenses/D3D12MA-NOTICES.txt"
           cp crates/larp-ultrawide/CREDITS.txt "$out/licenses/VI-Ultrawide-CREDITS.txt"
           {
-            echo "ROME VI game client build ${{ needs.version.outputs.version }}"
+            echo "ROME VI game client ${{ needs.version.outputs.version }}"
             echo "runtime: $GITHUB_SHA (on VODKA $VODKA_BASE)"
             echo "framework: $(git -C romevi-server rev-parse HEAD)"
             echo "runtimes: $RUNTIMES"

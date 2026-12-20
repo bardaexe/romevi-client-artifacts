@@ -9,7 +9,7 @@
 
 product: launcher | build | server; channel: release | dev;
 platform: windows | linux | macos | any. The file is published under its own name. --source
-records what it was built from (scripts/next-build.py numbers builds by it).
+records what it was built from (scripts/next-build.py versions builds by it).
 
 Asks the API for an upload link, sends the file straight to storage, then registers it with
 its size and SHA-256. Needs PORTAL_RELEASE_TOKEN (the environment, or deploy/.env) and talks to

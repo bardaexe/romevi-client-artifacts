@@ -41,7 +41,7 @@ offers the seam below.
    CHANGELOG and README (as `docs/UPSTREAM-README.md`). Export with
    `git -c core.autocrlf=false archive` so the files stay LF.
    Fetching from a VODKA clone brings its `v*` tags: delete them, or the
-   patch notes of a channel's first numbered build start from them.
+   patch notes of a channel's first build start from them.
 2. Carry each row of the seam. `git merge-file` against the previous base
    does the small files; for the input layer, find VODKA's F10 checks
    (`MENU_OPEN`, `f10_open`, `menu_open`, `ui_mode`) and give the framework's
