@@ -93,8 +93,10 @@ Files of VODKA changed by ROME VI:
 - `crates/larp-gpu/src/overlay/perf.rs`
 - `crates/larp-gpu/src/pipeline.rs`
 - `crates/larp-gpu/src/pipeline/host.rs`
+- `crates/larp-gpu/src/pipeline/make.rs`
 - `crates/larp-gpu/src/shader_cache.rs`
 - `crates/larp-hle/src/lib.rs`
+- `crates/larp-hle/src/modules/d3d12x.rs`
 - `crates/larp-hle/src/modules/gameinput.rs`
 - `crates/larp-hle/src/modules/gameinput/mnk.rs`
 - `crates/larp-hle/src/modules/xgamesave.rs`
@@ -104,6 +106,9 @@ Files of VODKA changed by ROME VI:
 - `crates/larp-hle/src/settings/file.rs`
 - `crates/larp-hle/src/settings/menu.rs`
 - `crates/larp-loader/src/callhook.rs`
+- `crates/larp-loader/src/crash.rs`
+- `crates/larp-loader/src/lib.rs`
+- `crates/larp-loader/src/stacks.rs`
 - `scripts/get-runtimes.ps1`
 
 Files added by ROME VI (and, for the first host port, AutumnSoftwares):
@@ -122,6 +127,7 @@ Files added by ROME VI (and, for the first host port, AutumnSoftwares):
 - `crates/larp-hle/src/romevi_host/ui/bitmap.rs`
 - `crates/larp-hle/src/romevi_host/ui/keyboard.rs`
 - `crates/larp-hle/src/settings/watch.rs`
+- `crates/larp-loader/src/stall.rs`
 - `packaging/bin/launch.ps1`
 - `packaging/bin/prepare-shaders.ps1`
 - `scripts/last-tag.sh`

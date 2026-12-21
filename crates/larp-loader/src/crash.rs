@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
 
 //! Names the faulting code when title code crashes.
 //!
@@ -60,7 +61,8 @@ pub fn log_crash(text: &str) {
     append_to_log(&text);
 }
 
-fn append_to_log(text: &str) {
+/// Appends `text` to the crash log, after a line with the time and process.
+pub(crate) fn append_to_log(text: &str) {
     use std::io::Write;
     let Some(file) = LOG.get() else { return };
     let now = std::time::SystemTime::now()
