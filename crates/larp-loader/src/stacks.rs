@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
 
 //! Where every thread is: `LARP_STACKS=<seconds>[,<seconds>...]` prints
 //! each thread's unwound stack as `module+rva` that many seconds after
-//! [`dump_stacks_on_schedule`], to find what a title waits on.
+//! [`dump_stacks_on_schedule`], to find what a title waits on. [`stacks_text`]
+//! gives the same text in a `String`; [`every_stack`] the stacks themselves.
 
 use std::ffi::c_void;
 
@@ -59,10 +61,53 @@ struct BasicInfo {
 #[repr(C, align(16))]
 struct Aligned(CONTEXT);
 
-/// Prints every other thread's stack to stderr. Each thread is suspended
-/// only while its context is read and unwound into a buffer allocated
-/// beforehand (it may hold the heap lock).
+/// One thread's stack as the walk found it ([`every_stack`]).
+pub(crate) struct ThreadStack {
+    pub(crate) id: u32,
+    /// The thread's description (empty: none).
+    pub(crate) name: String,
+    /// The thread's start address.
+    pub(crate) start: usize,
+    /// Its current scheduling priority (0-31).
+    pub(crate) priority: i32,
+    /// Its base scheduling priority (0-31).
+    pub(crate) base_priority: i32,
+    /// Return addresses, innermost first.
+    pub(crate) frames: Vec<u64>,
+}
+
+/// Prints every other thread's stack to stderr ([`stacks_text`]).
 pub fn dump_stacks() {
+    eprint!("{}", stacks_text());
+}
+
+/// Every other thread's stack as [`dump_stacks`] prints it, in a `String`.
+pub fn stacks_text() -> String {
+    use std::fmt::Write;
+    let stacks = every_stack();
+    let mut text = String::new();
+    let _ = writeln!(text, "larp: stacks of {} threads", stacks.len());
+    for stack in stacks {
+        let _ = writeln!(
+            text,
+            "  thread {} \"{}\" start {} priority {} (base {})",
+            stack.id,
+            stack.name,
+            locate(stack.start),
+            stack.priority,
+            stack.base_priority
+        );
+        for (i, pc) in stack.frames.into_iter().enumerate() {
+            let _ = writeln!(text, "    #{i:<2} {}", locate(pc as usize));
+        }
+    }
+    text
+}
+
+/// Every other thread's stack. Each thread is suspended only while its
+/// context is read and unwound into a buffer allocated beforehand (it may
+/// hold the heap lock).
+pub(crate) fn every_stack() -> Vec<ThreadStack> {
     // SAFETY: plain queries and a snapshot of this process's threads.
     let (me, process, snapshot) = unsafe {
         (
@@ -72,7 +117,7 @@ pub fn dump_stacks() {
         )
     };
     if snapshot == INVALID_HANDLE_VALUE {
-        return;
+        return Vec::new();
     }
     let mut ids = Vec::new();
     // SAFETY: zeroed is a valid THREADENTRY32; its size is set before use.
@@ -89,7 +134,7 @@ pub fn dump_stacks() {
     }
     // SAFETY: we opened it.
     unsafe { CloseHandle(snapshot) };
-    eprintln!("larp: stacks of {} threads", ids.len());
+    let mut stacks = Vec::with_capacity(ids.len());
     for id in ids {
         // SAFETY: opens a thread of our own process.
         let thread = unsafe {
@@ -102,18 +147,19 @@ pub fn dump_stacks() {
         if thread.is_null() {
             continue;
         }
-        let (frames, (priority, base)) = frames_of(thread);
-        eprintln!(
-            "  thread {id} \"{}\" start {} priority {priority} (base {base})",
-            name_of(thread),
-            locate(start_of(thread))
-        );
-        for (i, pc) in frames.into_iter().enumerate() {
-            eprintln!("    #{i:<2} {}", locate(pc as usize));
-        }
+        let (frames, (priority, base_priority)) = frames_of(thread);
+        stacks.push(ThreadStack {
+            id,
+            name: name_of(thread),
+            start: start_of(thread),
+            priority,
+            base_priority,
+            frames,
+        });
         // SAFETY: we opened it.
         unsafe { CloseHandle(thread) };
     }
+    stacks
 }
 
 /// The thread's frames and its current and base scheduling priority (0-31).
