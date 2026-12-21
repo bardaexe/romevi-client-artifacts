@@ -50,7 +50,8 @@ pub fn run(
     let image = larp_loader::load(&prepared, &images)?;
     // The title's watchdog is fed while a draw or dispatch waits for its
     // pipeline (`larp_gpu::pipeline`, "wait for every pipeline").
-    if let Some(heartbeat) = larp_loader::watchdog_heartbeat(image.base(), &prepared.original_hash) {
+    let heartbeat = larp_loader::watchdog_heartbeat(image.base(), &prepared.original_hash);
+    if let Some(heartbeat) = heartbeat {
         larp_hle::modules::d3d12x::feed_watchdog_at(heartbeat);
     }
     // The program is mapped from the copy `load` wrote: the file's bytes
@@ -264,6 +265,11 @@ pub fn run(
     larp_hle::runtime::use_console_timers();
     // Every thread's stack when the title stops for good (the stall observer).
     larp_hle::modules::d3d12x::stacks_at_stall(larp_loader::dump_stacks);
+    // Where the title stood when it stopped advancing, in the crash log, before its watchdog
+    // ends it (`larp_loader::start_stall_sampler`).
+    if let Some(heartbeat) = heartbeat {
+        larp_loader::start_stall_sampler(heartbeat, larp_hle::modules::d3d12x::watchdog_feeds);
+    }
     #[cfg(feature = "diagnostics")]
     diagnostics();
     // Before any hook: it aims the title's instructions at moved arrays, and a detour's copy of some would not follow.

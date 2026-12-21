@@ -1068,6 +1068,13 @@ pub fn feed_watchdog_at(at: usize) {
     make::feed_watchdog_at(at);
 }
 
+/// How many times the title's watchdog heartbeat was fed so far: the stall
+/// sampler (`larp_loader::start_stall_sampler`) tells these steps from the
+/// title's own.
+pub fn watchdog_feeds() -> u64 {
+    make::watchdog_feeds()
+}
+
 /// Whether the title is kept at its menu while its pipelines are made
 /// (`make::holding_input`).
 pub fn holding_input() -> bool {

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
 
 //! `d3d12_xs.dll`: virtual memory setup, device creation, root signature
 //! serialization. The device and everything it creates live in
@@ -44,7 +45,9 @@ pub fn use_shader_cache(dir: std::path::PathBuf) {
     larp_gpu::shader_cache::use_shader_cache(dir);
 }
 
-pub use larp_gpu::pipeline::{save_pipeline_cache, stacks_at_stall, wait_until_all_made};
+pub use larp_gpu::pipeline::{
+    save_pipeline_cache, stacks_at_stall, wait_until_all_made, watchdog_feeds,
+};
 /// Offline shader cache warming helpers (`larp prepare-shaders`).
 pub use larp_gpu::shader_cache::{
     prepare_host_for_cache, stats as shader_cache_stats, warm_container,
