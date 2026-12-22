@@ -500,8 +500,14 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         context.R14,
         context.R15
     ));
+    line(crate::crash_detail::thread_line());
     for (i, pc) in unwind(*context).into_iter().enumerate() {
         line(format!("  #{i:<2} {}", locate(pc as usize)));
+    }
+    // What the registers point at: a vtable or function names an object the
+    // bare numbers above do not (crash_detail.rs).
+    for register in crate::crash_detail::register_lines(context) {
+        line(register);
     }
     // A breakpoint is a title assertion. One of them fires on a pointer
     // read from the thread's static block (the texture-request job's lists
@@ -599,6 +605,11 @@ pub(crate) fn unwind_into(context: CONTEXT, low: usize, high: usize, frames: &mu
 /// `module+rva`, or the bare address.
 pub fn locate(address: usize) -> String {
     module_of(address).unwrap_or_else(|| format!("{address:#x}"))
+}
+
+/// `module+rva` for an address inside a loaded module, else `None`.
+pub(crate) fn locate_in_module(address: u64) -> Option<String> {
+    module_of(usize::try_from(address).ok()?)
 }
 
 fn module_of(address: usize) -> Option<String> {
