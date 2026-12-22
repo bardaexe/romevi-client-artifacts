@@ -18,8 +18,8 @@ def rel(channel, version, source=None, platform="windows"):
     return {"channel": channel, "platform": platform, "version": version, "source": source}
 
 
-def pick(listed, channel, source, platforms=(), series=SERIES):
-    return nb.pick(listed, channel, source, platforms, series)
+def pick(listed, channel, source, platforms=(), series=SERIES, as_given=False):
+    return nb.pick(listed, channel, source, platforms, series, as_given)
 
 
 class Pick(unittest.TestCase):
@@ -46,6 +46,18 @@ class Pick(unittest.TestCase):
     def test_a_rerun_keeps_the_version_and_skips_platforms_already_published(self):
         listed = [rel("release", "0.1.3", "abc", "windows"), rel("release", "0.1.2", "old", "windows")]
         self.assertEqual(pick(listed, "release", "abc", ["windows", "linux"]), ("0.1.3", "abc", ["windows"], "old"))
+
+    def test_a_framework_given_by_hand_is_not_swapped_for_an_earlier_one(self):
+        listed = [rel("dev", "0.1.31", "c1+s1"), rel("release", "0.1.30", "old+s")]
+        self.assertEqual(pick(listed, "release", "c1+tested", as_given=True)[:2], ("0.1.32", "c1+tested"))
+        # The same runtime and framework as on Dev: the build goes on with its version.
+        self.assertEqual(pick(listed, "release", "c1+s1", as_given=True)[:2], ("0.1.31", "c1+s1"))
+
+    def test_a_promoted_build_below_the_channels_newest_gets_the_next_version(self):
+        listed = [rel("release", "0.1.33", "c1+tested"), rel("dev", "0.1.32", "c2+s2"), rel("release", "0.1.30", "old+s")]
+        self.assertEqual(pick(listed, "release", "c2+s9")[:2], ("0.1.34", "c2+s2"))
+        # A rerun of what this channel has keeps its version all the same.
+        self.assertEqual(pick(listed, "release", "old+s", ["windows"])[:3], ("0.1.30", "old+s", ["windows"]))
 
     def test_dev_rebuilds_with_a_newer_framework_get_a_new_version(self):
         listed = [rel("dev", "0.1.4", "c+s1")]
