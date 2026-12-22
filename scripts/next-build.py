@@ -5,7 +5,7 @@
 """Picks a build's version, X.Y.Z, with one count per product across every channel, because a
 build goes to Dev first and then on to Release.
 
-    python scripts/next-build.py --series <major.minor> <product> <channel> <source> [platform...] >> "$GITHUB_OUTPUT"
+    python scripts/next-build.py --series <major.minor> [--as-given] <product> <channel> <source> [platform...] >> "$GITHUB_OUTPUT"
 
 <source> is what the build is made from, its commits: this repository's commit first, then any
 other joined by `+` (the game client: `<client commit>+<framework commit>`). The portal lists
@@ -15,7 +15,10 @@ Only releases whose version reads X.Y.Z count as builds:
 - A build already made from this exact source keeps its version (a rerun).
 - Else, when this commit was built for an earlier channel (dev before release), the build is
   promoted: it keeps that version and that build's whole source, so the same commits are built
-  again.
+  again. With --as-given only a build of this exact source is promoted: the caller chose the
+  other commits.
+- A promoted build never goes below what this channel has: when the channel already has a higher
+  version (a release made from other commits meanwhile), it gets the next version instead.
 - Else the next version in the series: <series>.<highest patch in the series + 1>, or
   <series>.0 when the series has none yet. A series below a published version is refused.
 
@@ -67,7 +70,7 @@ def commit(source):
     return (source or "").split("+", 1)[0]
 
 
-def pick(releases, channel, source, platforms=(), series=(0, 1)):
+def pick(releases, channel, source, platforms=(), series=(0, 1), as_given=False):
     """`releases`: the portal's list, newest first. Returns (version, source, have, previous)."""
     builds = [r for r in releases if parse(r.get("version", "")) is not None]
     same = [r for r in builds if r.get("source") == source]
@@ -80,10 +83,15 @@ def pick(releases, channel, source, platforms=(), series=(0, 1)):
         and r.get("channel") in ORDER
         and ORDER.index(r["channel"]) < stage
     ]
-    if same:
-        version = same[0]["version"]
-    elif earlier:
-        version, source = earlier[0]["version"], earlier[0]["source"]
+    published = [r for r in same if r.get("channel") == channel]
+    promoted = (same or ([] if as_given else earlier))[:1]
+    newest_here = max((parse(r["version"]) for r in builds if r.get("channel") == channel), default=(-1, 0, 0))
+    if promoted:
+        source = promoted[0]["source"]
+    if published:
+        version = published[0]["version"]
+    elif promoted and parse(promoted[0]["version"]) > newest_here:
+        version = promoted[0]["version"]
     else:
         version = next_version(builds, series)
     have = sorted({r.get("platform") for r in releases if r.get("channel") == channel and r.get("version") == version} & set(platforms))
@@ -115,11 +123,13 @@ def main(argv):
     series_at = arguments.index("--series")
     series = series_of(arguments[series_at + 1])
     del arguments[series_at : series_at + 2]
+    as_given = "--as-given" in arguments
+    arguments = [argument for argument in arguments if argument != "--as-given"]
     if len(arguments) < 3:
         sys.exit(__doc__)
     product, channel, source, platforms = arguments[0], arguments[1], arguments[2], arguments[3:]
     if channel:
-        version, source, have, previous = pick(listed(product), channel, source, platforms, series)
+        version, source, have, previous = pick(listed(product), channel, source, platforms, series, as_given)
     else:
         version, have, previous = "0.0.0", [], ""
     print(f"version={version}")

@@ -11,7 +11,10 @@ name: Client release
 # (scripts/get-runtimes.ps1: publisher downloads checked against pinned SHA-256 hashes and
 # signers) and the in-game framework (romevi_client.dll and its Lua runtime) built from
 # romevi-server's main branch (a promoted build: the framework commit it was first built with),
-# read with the deploy key in the secret ROMEVI_SERVER_DEPLOY_KEY.
+# read with the deploy key in the secret ROMEVI_SERVER_DEPLOY_KEY. Run by hand, the workflow can
+# take the framework from another branch of romevi-server or from one commit (`framework`), such as
+# the server's `release-candidate`: a client for a server release that is not made from main. That
+# framework is then built, whatever this commit was built with before.
 # No launcher or updater of VODKA's is built or shipped. Patch notes come from the
 # commit messages. Pull requests only build and test. Windows only: the game is.
 
@@ -20,6 +23,11 @@ on:
     branches: [main, dev]
   pull_request:
   workflow_dispatch:
+    inputs:
+      framework:
+        description: romevi-server branch or full commit the framework is built from (main when empty)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -63,12 +71,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: bardaexe/romevi-server
-          ref: main
+          ref: ${{ inputs.framework || 'main' }}
           path: romevi-server
           ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
       - id: pick
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
+          FRAMEWORK: ${{ inputs.framework }}
         run: |
           # The channel this branch publishes to; anything else (a pull request) only builds.
           case "${{ github.event_name }}:${{ github.ref }}" in
@@ -77,7 +86,8 @@ jobs:
             *) channel= ;;
           esac
           python3 -m unittest discover -s scripts -p "test_*.py"
-          python3 scripts/next-build.py --series "$VERSION_SERIES" client "$channel" "$GITHUB_SHA+$(git -C romevi-server rev-parse HEAD)" windows > picked
+          # A framework named by hand is the one built, not the one of an earlier build.
+          python3 scripts/next-build.py --series "$VERSION_SERIES" ${FRAMEWORK:+--as-given} client "$channel" "$GITHUB_SHA+$(git -C romevi-server rev-parse HEAD)" windows > picked
           grep -v '^previous=' picked >> "$GITHUB_OUTPUT"
           value() { sed -n "s/^$1=//p" picked; }
           source=$(value source)
