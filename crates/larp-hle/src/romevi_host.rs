@@ -10,7 +10,7 @@ mod input_hook;
 mod storage;
 pub use storage::prepare as prepare_storage;
 pub use ui::{capturing,pointer_capturing,input,active,wheel};
-pub use input_hook::{active as input_hook_active,input as input_hook};
+pub use input_hook::{active as input_hook_active,cursor as input_hook_cursor,input as input_hook,Pad as InputHookPad};
 use abi::{HostV1,Before};
 static REGION:OnceLock<(usize,usize)>=OnceLock::new();
 static REGISTERING:AtomicBool=AtomicBool::new(false);

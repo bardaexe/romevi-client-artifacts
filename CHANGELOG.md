@@ -16,7 +16,9 @@ CNF larp base. The VODKA entries below are upstream's.
   both present paths (frame generation's too), after the title's picture and
   planes and under the layer's panels, with the device, the open command list
   and the back buffer; `romevi_input_v1` is asked first in each input poll
-  and says whether the framework has the keyboard and the mouse. The
+  and says whether the framework has the keyboard and the mouse, and which
+  cursor shows while it has the mouse; the poll has the pad's buttons and
+  sticks too. The
   framework draws its web pages (the `ui_page` of a server's resources,
   rendered by `framework/nui/romevi-nui.exe`) with them; nothing of the pages
   is in the layer. Pages play sound and video: `framework/nui/` has the

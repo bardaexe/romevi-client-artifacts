@@ -442,7 +442,15 @@ fn menu_input(pad: PadState, keys: Vec<KeyState>) -> (PadState, Vec<KeyState>) {
         // The framework's input hook first (what it draws over the game,
         // such as its web pages): with the keyboard it has it before the
         // framework's own panels and the title.
-        if crate::romevi_host::input_hook(&encoded, f10_open()) {
+        let sticks = crate::romevi_host::InputHookPad {
+            buttons: pad.buttons,
+            left_x: pad.left_x,
+            left_y: pad.left_y,
+            right_x: pad.right_x,
+            right_y: pad.right_y,
+            spare: 0,
+        };
+        if crate::romevi_host::input_hook(&encoded, sticks, f10_open()) {
             return (PadState::default(), Vec::new());
         }
         if crate::romevi_host::active() && crate::romevi_host::input(&encoded, pad.buttons, f10_open()) {

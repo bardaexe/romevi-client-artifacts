@@ -1869,13 +1869,14 @@ static SWALLOWED: AtomicU32 = AtomicU32::new(0);
 /// the cursor hidden over the client area while the look holds it. Every
 /// message but a hidden cursor's goes on to the window as before.
 pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: usize, lparam: isize) -> Option<isize> {
-    // An external framework's UI with the mouse: the arrow shows, the wheel
-    // is the UI's, and nothing goes to the title's menus or the bindings.
+    // An external framework's UI with the mouse: its cursor shows (the arrow
+    // unless it asks for another), the wheel is the UI's, and nothing goes to
+    // the title's menus or the bindings.
     if crate::romevi_host::pointer_capturing() {
         match message {
             wm::WM_SETCURSOR if (lparam & 0xFFFF) as u32 == wm::HTCLIENT => {
                 // SAFETY: plain Win32 calls on the window's thread; a system cursor.
-                unsafe { wm::SetCursor(wm::LoadCursorW(std::ptr::null_mut(), wm::IDC_ARROW)) };
+                unsafe { wm::SetCursor(wm::LoadCursorW(std::ptr::null_mut(), crate::romevi_host::input_hook_cursor())) };
                 return Some(1);
             }
             wm::WM_MOUSEWHEEL => {
