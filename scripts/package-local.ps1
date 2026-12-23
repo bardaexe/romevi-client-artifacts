@@ -42,8 +42,16 @@ Build romevi-nui.exe without sound and video (no GStreamer): pages play no <audi
 .PARAMETER Runtimes
 Download the runtimes again, though the package has them.
 
+.PARAMETER Mod
+Also make the mod package, package-mod\ in this repository: ROME VI for other game
+runtimes, from the framework in the package. It holds mods\romevi.dll, the one file for a
+runtime's mods folder, and home\versions\<version>\, what goes into ROME VI's home. The
+romevi.dll of a local mod package takes only versions signed with this PC's own key
+(target\mod-local-key.txt, made the first time); releases are signed by the portal.
+
 .EXAMPLE
 .\scripts\package-local.ps1
+.\scripts\package-local.ps1 -SkipGame -Mod   # the framework and the mod package
 .\scripts\package-local.ps1 -SkipGame        # a framework change only
 #>
 param(
@@ -53,7 +61,8 @@ param(
     [switch]$SkipFramework,
     [switch]$SkipNui,
     [switch]$NoMedia,
-    [switch]$Runtimes
+    [switch]$Runtimes,
+    [switch]$Mod
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -66,7 +75,7 @@ if (-not $Server) {
     $Server = @((Join-Path $repo '..\romevi-server'), (Join-Path $repo 'romevi-server')) |
         Where-Object { Test-Path (Join-Path $_ 'Cargo.toml') } | Select-Object -First 1
 }
-if (-not $SkipFramework -and -not ($Server -and (Test-Path (Join-Path $Server 'Cargo.toml')))) {
+if ((-not $SkipFramework -or $Mod) -and -not ($Server -and (Test-Path (Join-Path $Server 'Cargo.toml')))) {
     throw 'No romevi-server checkout found: pass -Server <folder>, or -SkipFramework.'
 }
 
@@ -172,6 +181,36 @@ if ($Runtimes -or -not (Test-Path (Join-Path $bin 'dlss'))) {
 foreach ($file in 'bin\larp-multiplayer.exe', 'bin\launch.ps1', 'framework\romevi-client.dll') {
     if (-not (Test-Path (Join-Path $Out $file))) { throw "The package has no $file yet: run once without -Skip switches." }
 }
+
+# The mod package: the same framework, signed with this PC's own key, and the one file that finds it.
+if ($Mod) {
+    Write-Host 'Building the mod package...'
+    $modOut = Join-Path $repo 'package-mod'
+    $keyFile = Join-Path $repo 'target\mod-local-key.txt'
+    New-Item -ItemType Directory -Force (Split-Path $keyFile) | Out-Null
+    Invoke-Cargo $Server @('build', '--release', '--locked', '-p', 'romevi-mod', '--example', 'sign')
+    $sign = Join-Path (Get-Release $Server) 'examples\sign.exe'
+    $public = & $sign key $keyFile
+    if ($LASTEXITCODE -ne 0) { throw 'The mod package has no key to sign with.' }
+    $env:ROMEVI_MOD_KEY = $public
+    try { Invoke-Cargo $Server @('build', '--release', '--locked', '-p', 'romevi-mod') }
+    finally { Remove-Item env:ROMEVI_MOD_KEY }
+
+    if (Test-Path $modOut) { Remove-Item -Recurse -Force $modOut }
+    # Each local package is newer than the one before.
+    $modVersion = Get-Date -Format '0.0.yyyyMMddHHmmss'
+    $versionFolder = Join-Path $modOut "home\versions\$modVersion"
+    New-Item -ItemType Directory -Force $versionFolder, (Join-Path $modOut 'mods') | Out-Null
+    # framework\home is the client package's own log and settings: not a part of a version.
+    New-Item -ItemType Directory -Force (Join-Path $versionFolder 'framework') | Out-Null
+    Get-ChildItem $framework | Where-Object { $_.Name -ne 'home' } |
+        Copy-Item -Recurse -Destination (Join-Path $versionFolder 'framework')
+    Copy-Item (Join-Path (Get-Release $Server) 'romevi.dll') (Join-Path $modOut 'mods')
+    & $sign manifest $keyFile $versionFolder $modVersion
+    if ($LASTEXITCODE -ne 0) { throw 'The mod package could not be signed.' }
+    Write-Host "Mod package ready: $modOut"
+}
+
 Write-Host ''
 if (-not (Test-Path (Join-Path $framework 'nui\romevi-nui.exe')) -and -not (Test-Path (Join-Path $framework 'romevi-nui.exe'))) {
     Write-Host 'Note: the package has no framework\nui\romevi-nui.exe; the pages (NUI) of resources will not be shown.'
