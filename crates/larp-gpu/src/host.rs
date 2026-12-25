@@ -5831,18 +5831,22 @@ struct AvrtFns {
     revert: AvRevertMmThreadCharacteristicsFn,
 }
 
-/// Dynamically resolves `avrt.dll` MMCSS entry points (`LoadLibraryW` +
-/// `GetProcAddress`) so `avrt.dll` never becomes a static PE import.
+/// Dynamically resolves `avrt.dll` MMCSS entry points (`LoadLibraryExW` +
+/// `GetProcAddress`) so `avrt.dll` never becomes a static PE import. Only
+/// System32's copy is loaded, never a same-named file beside the program, in
+/// the current folder or on `PATH`.
 fn avrt_fns() -> Option<&'static AvrtFns> {
     static FNS: OnceLock<Option<AvrtFns>> = OnceLock::new();
     FNS.get_or_init(|| {
-        use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+        use windows::Win32::System::LibraryLoader::{
+            GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+        };
         use windows::core::s;
         // SAFETY: `avrt.dll` stays loaded for process lifetime; both symbol
         // signatures match Win32 MMCSS (`AvSetMmThreadCharacteristicsW` /
         // `AvRevertMmThreadCharacteristics`).
         unsafe {
-            let module = LoadLibraryW(w!("avrt.dll")).ok()?;
+            let module = LoadLibraryExW(w!("avrt.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
             let set_sym = GetProcAddress(module, s!("AvSetMmThreadCharacteristicsW"))?;
             let revert_sym = GetProcAddress(module, s!("AvRevertMmThreadCharacteristics"))?;
             Some(AvrtFns {
