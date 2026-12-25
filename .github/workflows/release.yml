@@ -145,11 +145,11 @@ jobs:
           for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow release.yml --commit "$GITHUB_SHA" --status success --limit 20 --json databaseId --jq '.[].databaseId'); do
             rm -rf earlier && mkdir earlier
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n romevi-client-windows -D earlier 2>/dev/null || continue
-            info=$(unzip -p earlier/romevi-client-windows.zip VERSION.txt 2>/dev/null | tr -d '\r') || continue
+            info=$(unzip -p earlier/romevi-game-windows.zip VERSION.txt 2>/dev/null | tr -d '\r') || continue
             if grep -qxF "ROME VI game client $VERSION" <<<"$info" \
               && grep -q "^runtime: $GITHUB_SHA " <<<"$info" \
               && grep -qx "framework: $FRAMEWORK" <<<"$info"; then
-              mv earlier/romevi-client-windows.zip .
+              mv earlier/romevi-game-windows.zip .
               echo "Version $VERSION is run $id's package: published again, not rebuilt."
               reused=true
               break
@@ -161,7 +161,7 @@ jobs:
         if: steps.find.outputs.reused == 'true'
         with:
           name: romevi-client-windows
-          path: romevi-client-windows.zip
+          path: romevi-game-windows.zip
           if-no-files-found: error
       - uses: actions/download-artifact@v8
         if: steps.find.outputs.reused == 'true'
@@ -171,7 +171,7 @@ jobs:
         if: steps.find.outputs.reused == 'true'
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python3 scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"
+        run: python3 scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-game-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"
 
   windows:
     name: Windows client
@@ -362,12 +362,14 @@ jobs:
             echo "runtimes: $RUNTIMES"
           } > "$out/VERSION.txt"
           (cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
-          (cd "$out" && 7z a -tzip ../romevi-client-windows.zip . > /dev/null)
-          ls -la romevi-client-windows.zip
+          # Never romevi-client-windows.zip again: launchers before 3.0.0 take that name, and they delete
+          # the player's saves with the build they replace (romevi-client, src-tauri/src/online/client.rs).
+          (cd "$out" && 7z a -tzip ../romevi-game-windows.zip . > /dev/null)
+          ls -la romevi-game-windows.zip
       - uses: actions/upload-artifact@v7
         with:
           name: romevi-client-windows
-          path: romevi-client-windows.zip
+          path: romevi-game-windows.zip
           if-no-files-found: error
       - uses: actions/download-artifact@v8
         if: needs.version.outputs.publish == 'true'
@@ -377,4 +379,4 @@ jobs:
         if: needs.version.outputs.publish == 'true'
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-client-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"
+        run: python scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-game-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"

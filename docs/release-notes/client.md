@@ -16,4 +16,6 @@
 - A script that makes a car and puts the player in it at once seats them every time.
 
 **Good to know**
+- The first start after this update takes long: the game prepares its shaders anew. Let it run, you can leave the PC meanwhile. Later starts are quick again.
+- You need the ROME VI launcher 3.0.0 or newer for this update. Older launchers do not offer it.
 - This is the game build you play servers with from ROME VI's launcher. If you already play in a runtime of your own, such as VODKA, ROME VI is a mod for it too: https://docs.romevi.net/players/other-launchers
