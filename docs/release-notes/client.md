@@ -6,11 +6,14 @@
 **Improved**
 - This game plays on servers of the new version. Older servers can be joined again once their owners have updated.
 - The mouse cursor changes its shape over a server's pages, such as a hand over a link.
+- Moving pages, Home among them, are drawn with the game's own frames.
 
 **Fixed**
 - Shots, hits, getting into vehicles and picking things up no longer go missing now and then when several things happen at the same moment.
 - Shots and hits reach the server in every game.
 - The rounds a server gives a player are the rounds their weapon really has, and both stay the same while they shoot and reload.
+- Players can shoot at each other whatever character they play.
+- A script that makes a car and puts the player in it at once seats them every time.
 
 **Good to know**
 - This is the game build you play servers with from ROME VI's launcher. If you already play in a runtime of your own, such as VODKA, ROME VI is a mod for it too: https://docs.romevi.net/players/other-launchers
