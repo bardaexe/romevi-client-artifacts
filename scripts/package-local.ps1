@@ -167,6 +167,9 @@ if (-not $SkipFramework) {
         New-Item -ItemType Directory -Force $nuiFolder | Out-Null
         if ($media) { Copy-Item -Recurse -Force (Join-Path $nuiRuntime '*') $nuiFolder }
         Copy-Item (Join-Path $release 'romevi-nui.exe') $nuiFolder -Force
+        # The small program the launcher starts the overlay by; a framework from before it has none.
+        $starter = Join-Path $release 'romevi-nui-start.exe'
+        if (Test-Path $starter) { Copy-Item $starter $nuiFolder -Force }
         Remove-Item -Force (Join-Path $framework 'romevi-nui.exe') -ErrorAction SilentlyContinue
     }
 }

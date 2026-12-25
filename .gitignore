@@ -46,3 +46,6 @@ node_modules/
 /framework/
 /game-dir.txt
 /romevi-settings.txt
+
+# Python's compiled files: they hold paths of the PC that made them.
+__pycache__/

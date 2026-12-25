@@ -61,7 +61,7 @@ The program is `target/release/vodka.exe`; the package names it
 
 ## Package
 
-`.github/workflows/release.yml` builds the package on each push to `main`
+`.github/workflows/release.yml` builds the package when it is run by hand on `main` (Release) or `dev` (Dev)
 and publishes it on the ROME VI portal's Downloads page:
 
 - `bin/larp-multiplayer.exe`, `bin/launch.ps1` (how the launcher starts it,

@@ -78,9 +78,9 @@ python scripts/check-licenses.py
   in parallel.
 - Commit everything you change, in focused commits whose message says what and why. Outside
   contributors sign off (CONTRIBUTING.md).
-- **Push only when the owner asks.** A push to `dev` or `main` builds and
-  publishes a client release on that channel (`.github/workflows/release.yml`). If the owner wants
-  a push that must not build, the commit message carries `[skip ci]`.
+- **Push only when the owner asks.** A push publishes nothing:
+  a client release is `.github/workflows/release.yml` run by hand on `dev` or `main`, with the
+  romevi-server commit the framework is built from (`framework`).
 
 ## Patch notes
 

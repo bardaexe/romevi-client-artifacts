@@ -1,0 +1,11 @@
+**New**
+- ROME VI opens over the game: your friends, messages, servers, settings and support, with one key or both sticks of a controller.
+- When a server is gone, the game waits a while for it and then tells you why it leaves.
+- When the game stops responding, its log says where it stood, so the cause can be found.
+
+**Improved**
+- This game plays on servers of the new version. Older servers can be joined again once their owners have updated.
+- The mouse cursor changes its shape over a server's pages, such as a hand over a link.
+
+**Good to know**
+- This is the game build you play servers with from ROME VI's launcher. If you already play in a runtime of your own, such as VODKA, ROME VI is a mod for it too: https://docs.romevi.net/players/other-launchers

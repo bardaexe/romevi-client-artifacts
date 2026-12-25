@@ -1,8 +1,8 @@
 name: Client release
 
-# Each push to a channel's branch builds the game client and publishes it on the portal's
+# Run by hand on a channel's branch, this builds the game client and publishes it on the portal's
 # Downloads page (product "client") on that channel: main is Release and dev is Dev (shown and
-# served only to the developer role). The launcher installs
+# served only to the developer role). A push publishes nothing. The launcher installs
 # each channel's newest build from there. Builds are versioned X.Y.Z with one count across the
 # channels (scripts/next-build.py, from the portal's list of every client release): a build
 # goes to Dev first, and the same commit pushed on to Release keeps its version
@@ -19,8 +19,6 @@ name: Client release
 # commit messages. Pull requests only build and test. Windows only: the game is.
 
 on:
-  push:
-    branches: [main, dev]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -81,8 +79,8 @@ jobs:
         run: |
           # The channel this branch publishes to; anything else (a pull request) only builds.
           case "${{ github.event_name }}:${{ github.ref }}" in
-            push:refs/heads/main | workflow_dispatch:refs/heads/main) channel=release ;;
-            push:refs/heads/dev | workflow_dispatch:refs/heads/dev) channel=dev ;;
+            workflow_dispatch:refs/heads/main) channel=release ;;
+            workflow_dispatch:refs/heads/dev) channel=dev ;;
             *) channel= ;;
           esac
           python3 -m unittest discover -s scripts -p "test_*.py"
@@ -113,7 +111,7 @@ jobs:
       # The notes are the ones each commit's message carries (AGENTS.md, Patch notes).
       - name: Write the patch notes
         run: |
-          python scripts/release-notes.py "ROME VI game client" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" > notes.md
+          python scripts/release-notes.py "ROME VI game client" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" docs/release-notes/client.md > notes.md
           cat notes.md
       - uses: actions/upload-artifact@v7
         with:
@@ -256,6 +254,7 @@ jobs:
         with:
           path: |
             romevi-server/target/release/romevi-nui.exe
+            romevi-server/target/release/romevi-nui-start.exe
             romevi-server/target/nui-runtime
           key: nui-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}
       - name: Cache GStreamer
@@ -329,6 +328,10 @@ jobs:
               cp -r romevi-server/target/nui-runtime/. "$out/framework/nui/"
             fi
             cp romevi-server/target/release/romevi-nui.exe "$out/framework/nui/romevi-nui.exe"
+            # The small program the launcher starts the overlay by; a framework from before it has none.
+            if [ -f romevi-server/target/release/romevi-nui-start.exe ]; then
+              cp romevi-server/target/release/romevi-nui-start.exe "$out/framework/nui/romevi-nui-start.exe"
+            fi
           fi
           cp LICENSE LICENSE.md ADDITIONAL-TERMS.md NOTICE.md README.md CHANGELOG.md "$out/"
           # The framework's license map, notices and license texts (romevi-server).
