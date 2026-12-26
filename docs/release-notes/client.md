@@ -26,4 +26,5 @@
 **Good to know**
 - The first start after this update takes long: the game prepares its shaders anew. Let it run, you can leave the PC meanwhile. Later starts are quick again.
 - You need the ROME VI launcher 3.0.0 or newer for this update. Older launchers do not offer it.
+- The web access of servers' pages and recordings of the game's picture were tried on Windows only, not on Linux.
 - This is the game build you play servers with from ROME VI's launcher. If you already play in a runtime of your own, such as VODKA, ROME VI is a mod for it too: https://docs.romevi.net/players/other-launchers
