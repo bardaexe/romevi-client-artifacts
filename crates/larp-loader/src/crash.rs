@@ -35,11 +35,14 @@ pub(crate) const MAX_FRAMES: usize = 40;
 
 /// The file crash reports are appended to, besides being printed.
 static LOG: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+/// The player's folder, whose name is often theirs: asked before anything crashes.
+static HOME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 /// Also appends every unhandled-exception report and panic to `file`, so a
 /// crash can be read after the console is gone.
 pub fn log_crashes_to(file: std::path::PathBuf) {
     if LOG.set(file).is_ok() {
+        let _ = HOME.set(std::env::var("USERPROFILE").unwrap_or_default());
         let print = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             print(info);
@@ -63,14 +66,20 @@ pub fn log_crash(text: &str) {
 
 /// Appends `text` to the crash log, after a line with the time and process.
 pub(crate) fn append_to_log(text: &str) {
-    use std::io::Write;
-    let Some(file) = LOG.get() else { return };
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
+    write_to_log(&format!("unix time {now}, process {}\n{text}", std::process::id()));
+}
+
+/// Appends `text` and an empty line to the crash log, without the name of the player's folder.
+fn write_to_log(text: &str) {
+    use std::io::Write;
+    let Some(file) = LOG.get() else { return };
+    let text = crate::crash_detail::without_home(text, HOME.get().map_or("", String::as_str));
     let opened = std::fs::OpenOptions::new().create(true).append(true).open(file);
     if let Ok(mut f) = opened {
-        let _ = write!(f, "unix time {now}, process {}\n{text}\n", std::process::id());
+        let _ = writeln!(f, "{text}");
     }
 }
 
@@ -530,6 +539,11 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         eprint!("{said}");
         text.push_str(&said);
         append_to_log(&text);
+        // Its thread and what its registers point at (crash_detail.rs), once the report itself is
+        // in the file: a fault here loses only them.
+        let details = crate::crash_detail::lines(context);
+        eprint!("{details}");
+        write_to_log(&details);
     }
 }
 
@@ -599,6 +613,11 @@ pub(crate) fn unwind_into(context: CONTEXT, low: usize, high: usize, frames: &mu
 /// `module+rva`, or the bare address.
 pub fn locate(address: usize) -> String {
     module_of(address).unwrap_or_else(|| format!("{address:#x}"))
+}
+
+/// `module+rva` for an address inside a loaded module, else `None`.
+pub(crate) fn locate_in_module(address: u64) -> Option<String> {
+    module_of(usize::try_from(address).ok()?)
 }
 
 fn module_of(address: usize) -> Option<String> {
