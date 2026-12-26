@@ -13,6 +13,7 @@
 - When a player's game hangs, the people and cars near them go on in another player's game instead of walking or driving on the spot.
 - A server's messages in the game are shown whole.
 - A server's pages can't reach your PC or your home network.
+- Crash reports say more about the cause, and no longer contain the name of your Windows user folder.
 
 **Fixed**
 - Shots, hits, getting into vehicles and picking things up no longer go missing now and then when several things happen at the same moment.
