@@ -12,6 +12,7 @@
 - Other players move smoothly: they no longer twitch while they stand, bob while they walk, float on stairs, or jump ahead while they run.
 - When a player's game hangs, the people and cars near them go on in another player's game instead of walking or driving on the spot.
 - A server's messages in the game are shown whole.
+- The map marker of a far player or vehicle glides across the map and no longer jumps once a second.
 - A server's pages can't reach your PC or your home network.
 - Crash reports say more about the cause, and no longer contain the name of your Windows user folder.
 
@@ -20,6 +21,8 @@
 - Shots and hits reach the server in every game.
 - The rounds a server gives a player are the rounds their weapon really has, and both stay the same while they shoot and reload.
 - Players can shoot at each other whatever character they play.
+- Respawning far away no longer drops you through ground that is still loading.
+- The game no longer keeps every particle effect it ever showed in memory.
 - A script that makes a car and puts the player in it at once seats them every time.
 - Rockstar's page of terms no longer comes back each time you join a server. You agree once.
 - Other players' vehicles turn the shortest way when they roll or bank, and one that is put somewhere else is there at once.
