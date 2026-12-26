@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Changed by the ROME VI contributors, 2026 (NOTICE.md).
 
 //! Reflex (NVIDIA's low latency mode): the driver holds the title's update
 //! thread at the start of a game tick until the card can take the frame that
@@ -317,10 +318,21 @@ pub(crate) fn interface() -> Result<Query, String> {
     static QUERY: OnceLock<Result<Query, String>> = OnceLock::new();
     QUERY
         .get_or_init(|| {
-            use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+            use windows_sys::Win32::System::LibraryLoader::{
+                GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+            };
             let name: Vec<u16> = "nvapi64.dll\0".encode_utf16().collect();
+            // The driver puts it in System32: only that copy is loaded, never
+            // a same-named file beside the program, in the current folder or
+            // on `PATH`.
             // SAFETY: a terminated name.
-            let module = unsafe { LoadLibraryW(name.as_ptr()) };
+            let module = unsafe {
+                LoadLibraryExW(
+                    name.as_ptr(),
+                    std::ptr::null_mut(),
+                    LOAD_LIBRARY_SEARCH_SYSTEM32,
+                )
+            };
             if module.is_null() {
                 return Err("no nvapi64.dll: the card's driver is not NVIDIA's".into());
             }
