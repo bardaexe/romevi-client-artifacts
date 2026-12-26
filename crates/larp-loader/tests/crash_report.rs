@@ -23,6 +23,8 @@ const NOWHERE: usize = 0x10;
 const SECRET: [u8; 8] = *b"TICKET42";
 /// The folder of a player as Windows names it to the process that crashes.
 const HOME: &str = r"C:\Users\Jo Doe";
+/// What the part of the runtime that is asked last says before it faults itself.
+const NOTED: &str = "the last thing known";
 /// What a process ends with after an access violation nobody handled.
 const ACCESS_VIOLATION: i32 = 0xC000_0005_u32 as i32;
 
@@ -37,6 +39,11 @@ fn crash_on_purpose() {
     unsafe { SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX) };
     larp_loader::log_crashes_to(PathBuf::from(log));
     larp_loader::report_crashes();
+    larp_loader::add_to_crash_reports(|say| {
+        say(NOTED);
+        // SAFETY: not sound at all, and meant so: a note that faults itself.
+        unsafe { std::arch::asm!("mov rax, [rax]", in("rax") NOWHERE, options(noreturn)) };
+    });
     larp_loader::note_title_output(&format!(r"saved to {HOME}\Saves"));
     let crashes = || {
         let object = [
@@ -101,6 +108,8 @@ fn a_real_crash_names_its_thread_and_its_object_and_nothing_private() {
     assert!(words[0].starts_with(&format!("{program}+0x")), "{object}");
     assert_eq!(words[1..3], ["0", "."], "{object}");
     assert!(text.find("#0") < text.find("crashed on thread"));
+    // Last what was asked for, although asking for more faulted.
+    assert!(text.find("r14 ->") < text.find(NOTED), "{text}");
     // Nothing of the player's, and not what the object holds.
     assert_eq!(
         line("title said:").trim(),

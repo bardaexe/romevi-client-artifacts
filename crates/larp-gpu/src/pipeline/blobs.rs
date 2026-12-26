@@ -58,6 +58,8 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Graphics::Direct3D12::*;
 
+use super::in_crash::Made;
+
 /// The cache's folder for pipelines: the entries in `blobs/` under it, the
 /// lists of the title's creations (`super::created`) beside them.
 static DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -445,6 +447,25 @@ thread_local! {
     /// The name of the pipeline [`pipeline`] was last asked for on this
     /// thread ([`take_last_name`]).
     static LAST_NAME: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// How [`pipeline`] made the last one on this thread ([`take_last_made`]).
+    static LAST_MADE: RefCell<Option<Made>> = const { RefCell::new(None) };
+}
+
+/// How [`pipeline`] made the last one on this thread, taken: for a crash report.
+pub(super) fn take_last_made() -> Made {
+    LAST_MADE.with(|made| made.borrow_mut().take()).unwrap_or_default()
+}
+
+/// Notes how the pipeline `name` was made: from a cached blob of so many bytes, or without one.
+fn note_made(name: &str, from_cache: Option<usize>) {
+    let made = Made { name: name.to_owned(), from_cache };
+    LAST_MADE.with(|last| *last.borrow_mut() = Some(made));
+}
+
+/// How long ago the blob of the pipeline `name` was written, if it is on disk.
+pub(super) fn written_ago(name: &str) -> Option<Duration> {
+    let written = std::fs::metadata(path_of(entries()?, name)).ok()?.modified().ok()?;
+    written.elapsed().ok()
 }
 
 /// The name of the pipeline [`pipeline`] was last asked for on this
@@ -650,6 +671,7 @@ pub(crate) fn pipeline(
                     COUNTS.with_blob[kind].add(created.elapsed());
                     COUNTS.blob_bytes[kind].fetch_add(blob.len() as u64, Relaxed);
                     LOADED.fetch_add(1, Relaxed);
+                    note_made(name, Some(blob.len()));
                     crate::host::trail(|| {
                         format!(
                             "pipeline blobs: created {} from its blob in {:.1} ms",
@@ -699,6 +721,7 @@ pub(crate) fn pipeline(
     };
     COUNTS.without[kind].add(created.elapsed());
     MADE.fetch_add(1, Relaxed);
+    note_made(name, None);
     crate::host::trail(|| {
         format!(
             "pipeline blobs: made {} in {:.1} ms ({found})",

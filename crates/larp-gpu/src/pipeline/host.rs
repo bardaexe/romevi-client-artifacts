@@ -773,6 +773,8 @@ pub(crate) struct HostPipeline {
     /// A host list was given it (`crate::draw::State::bind`): its drop then
     /// waits for the lists ([`Drop`]). One made only for its blob never is.
     pub(crate) on_lists: std::sync::atomic::AtomicBool,
+    /// Where it is from, for a crash report (`super::in_crash`).
+    pub(crate) origin: super::in_crash::Origin,
 }
 
 /// ROME VI: a host pipeline a list was given goes late. Lists recorded with it
@@ -782,6 +784,7 @@ pub(crate) struct HostPipeline {
 /// that is still there is said (`super::held::released`).
 impl Drop for HostPipeline {
     fn drop(&mut self) {
+        self.origin.gone();
         if !self.on_lists.load(std::sync::atomic::Ordering::Relaxed) {
             return;
         }
@@ -1203,6 +1206,7 @@ impl HostPipeline {
                 card_name: std::sync::OnceLock::new(),
                 group_base,
                 on_lists: std::sync::atomic::AtomicBool::new(false),
+                origin: super::in_crash::Origin::of_the_last_made(),
             });
         }
         let Some(g) = g else {
@@ -1285,6 +1289,7 @@ impl HostPipeline {
                 card_name: std::sync::OnceLock::new(),
                 group_base: None,
                 on_lists: std::sync::atomic::AtomicBool::new(false),
+                origin: super::in_crash::Origin::of_the_last_made(),
             });
         }
 
@@ -1449,6 +1454,7 @@ impl HostPipeline {
             card_name: std::sync::OnceLock::new(),
             group_base: None,
             on_lists: std::sync::atomic::AtomicBool::new(false),
+            origin: super::in_crash::Origin::of_the_last_made(),
             state: {
                 let (d, r, b) = (&g.depth, &g.rasterizer, &g.blend.RenderTarget[0]);
                 let face = |f: &D3D12_DEPTH_STENCILOP_DESC| {

@@ -55,6 +55,24 @@ pub fn log_crashes_to(file: std::path::PathBuf) {
     }
 }
 
+/// Tells its argument, a line at a time, what a part of the runtime knows about a crash of the thread
+/// it is called on.
+pub type CrashNote = fn(&mut dyn FnMut(&str));
+
+/// What the graphics side adds to a report ([`add_to_crash_reports`]).
+static NOTE: std::sync::OnceLock<CrashNote> = std::sync::OnceLock::new();
+
+thread_local! {
+    /// This thread's report is in the file and asks [`NOTE`]: a crash of its own there is not reported.
+    static ASKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Has every report of a crash nobody handled end with what `note` says. It is asked once the report
+/// itself is in the file, and each line goes there at once: a fault in it loses only what is left.
+pub fn add_to_crash_reports(note: CrashNote) {
+    let _ = NOTE.set(note);
+}
+
 /// Appends a failure that is not an exception (the host GPU's) to the crash
 /// log, with the title's last debug output, and prints it.
 pub fn log_crash(text: &str) {
@@ -72,7 +90,7 @@ pub(crate) fn append_to_log(text: &str) {
     write_to_log(&format!("unix time {now}, process {}\n{text}", std::process::id()));
 }
 
-/// Appends `text` and an empty line to the crash log, without the name of the player's folder.
+/// Appends `text` and a line end to the crash log, without the name of the player's folder.
 fn write_to_log(text: &str) {
     use std::io::Write;
     let Some(file) = LOG.get() else { return };
@@ -387,6 +405,9 @@ pub(crate) unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i
 /// # Safety
 /// `info` comes from the system, for an exception being dispatched.
 pub unsafe fn report_unhandled(info: *const EXCEPTION_POINTERS) {
+    if ASKING.get() {
+        return;
+    }
     // SAFETY: forwarded from the caller.
     unsafe { report("unhandled exception", info, true) };
 }
@@ -544,6 +565,18 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         let details = crate::crash_detail::lines(context);
         eprint!("{details}");
         write_to_log(&details);
+        if let Some(note) = NOTE.get() {
+            ASKING.set(true);
+            // Several threads may crash at once: each line says whose it is.
+            // SAFETY: a plain query of the current thread.
+            let thread = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
+            note(&mut |said| {
+                let said = format!("  thread {thread}: {said}");
+                eprintln!("{said}");
+                write_to_log(&said);
+            });
+            ASKING.set(false);
+        }
     }
 }
 

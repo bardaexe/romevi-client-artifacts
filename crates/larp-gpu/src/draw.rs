@@ -4047,6 +4047,7 @@ impl State {
                 }
             };
             self.give_pipeline(list.id(), at, unk, || {
+                let _giving = crate::pipeline::in_crash::Giving::new(p);
                 // SAFETY: an open list and a live pipeline.
                 unsafe { l.SetPipelineState(&p.pso) }
             });
