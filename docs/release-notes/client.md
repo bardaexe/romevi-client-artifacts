@@ -9,6 +9,8 @@
 - Moving pages, Home among them, are drawn with the game's own frames.
 - Hits on players and on shared people show the game's own hit marker. Teammates you can't hurt and invincible players show none.
 - Every player on a server sees the same traffic light at the same moment.
+- Other players move smoothly: they no longer twitch while they stand, bob while they walk, float on stairs, or jump ahead while they run.
+- When a player's game hangs, the people and cars near them go on in another player's game instead of walking or driving on the spot.
 - A server's messages in the game are shown whole.
 - A server's pages can't reach your PC or your home network.
 
@@ -19,6 +21,7 @@
 - Players can shoot at each other whatever character they play.
 - A script that makes a car and puts the player in it at once seats them every time.
 - Rockstar's page of terms no longer comes back each time you join a server. You agree once.
+- Other players' vehicles turn the shortest way when they roll or bank, and one that is put somewhere else is there at once.
 
 **Good to know**
 - The first start after this update takes long: the game prepares its shaders anew. Let it run, you can leave the PC meanwhile. Later starts are quick again.
