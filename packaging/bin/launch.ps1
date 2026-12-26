@@ -259,6 +259,12 @@ if (-not $PrepareShaders) {
     # online, and persist across fresh online runs; online saves do not.
     $env:ROMEVI_PREFERENCES_DIR = $preferences
     $env:ROMEVI_PREFERENCE_CONTAINERS = '7952987A:SettingsProfileSettings'
+    if (-not $SinglePlayer) {
+        # What the player agreed to on Rockstar's page of terms, so that it does not come again at every
+        # online start: 190, 191, 200 and 1200. The game writes 1120 to 1124 online, the same each time.
+        # With any other number in it the container is not kept, so nothing of a story or a session is.
+        $env:ROMEVI_PREFERENCE_CONTAINERS += ';7952987A:Player=190,191,200,1200,1120,1121,1122,1123,1124'
+    }
     $offline = Join-Path $here 'data'
     if (Test-Path -LiteralPath $offline) { $env:ROMEVI_PREFERENCE_SOURCE = $offline }
 }

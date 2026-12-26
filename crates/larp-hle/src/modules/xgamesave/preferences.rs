@@ -4,7 +4,9 @@
 //! Read-only preference bootstrap. This never enumerates or imports Story slots.
 use std::{fs,io::{self,Write},path::{Path,PathBuf}};
 use super::{MANIFEST,container_dir,parse_manifest};
+mod numbers;
 pub(crate) mod policy;
+use numbers::holds_only;
 
 fn bad(message:&str)->io::Error{io::Error::new(io::ErrorKind::InvalidData,message)}
 pub(crate) fn plain(path:&Path)->io::Result<fs::Metadata>{
@@ -32,10 +34,13 @@ pub(crate) fn copy_file(source:&Path,destination:&Path,limit:u64)->io::Result<()
     let mut file=fs::OpenOptions::new().write(true).create_new(true).open(destination)?;
     file.write_all(&bytes)?;file.sync_data()
 }
+/// The newest version of a container, by its number. It only looks: `current` tidies up as it reads, and
+/// the player's story is nothing of ours to tidy.
+fn latest(source:&Path)->io::Result<Option<(u64,PathBuf)>>{
+    Ok(directories(source)?.into_iter().filter_map(|path|Some((path.file_name()?.to_str()?.strip_prefix('v')?.parse::<u64>().ok()?,path))).max_by_key(|(number,_)|*number))
+}
 fn copy_container(source:&Path,destination:&Path,name:&str)->io::Result<()>{
-    let versions=directories(source)?;
-    let latest=versions.iter().filter_map(|path|Some((path.file_name()?.to_str()?.strip_prefix('v')?.parse::<u64>().ok()?,path))).max_by_key(|(number,_)|*number);
-    let Some((number,version))=latest else{return Ok(());};
+    let Some((number,version))=latest(source)? else{return Ok(());};
     let manifest=version.join(MANIFEST);
     if !plain(&manifest)?.is_file()||plain(&manifest)?.len()>16384{return Err(bad("preference manifest limit"));}
     let bytes=fs::read(&manifest)?;
@@ -56,12 +61,41 @@ fn copy_container(source:&Path,destination:&Path,name:&str)->io::Result<()>{
     copy_file(&manifest,&target.join(MANIFEST),16384)
 }
 pub(crate) fn seed(source_saves:&Path,target_saves:&Path,name:&str)->io::Result<()>{
-    seed_inner(source_saves,target_saves,name,false)
+    seed_inner(source_saves,target_saves,name,false,None)
 }
-pub(super) fn seed_once(source_saves:&Path,target_saves:&Path,name:&str)->io::Result<()>{
-    seed_inner(source_saves,target_saves,name,true)
+/// Whether a container's first blob is one the policy lets through.
+type Accepts<'a>=&'a dyn Fn(&[u8])->bool;
+/// Containers this small are looked into; a policy that names numbers means nothing larger.
+const LOOKED_INTO_MAX:u64=64*1024;
+fn seed_once(source_saves:&Path,target_saves:&Path,name:&str,accepts:Option<Accepts>)->io::Result<()>{
+    seed_inner(source_saves,target_saves,name,true,accepts)
 }
-fn seed_inner(source_saves:&Path,target_saves:&Path,name:&str,preserve:bool)->io::Result<()>{
+/// Whether the newest version of `container` is one `accepts` lets through. One that cannot be read is not.
+fn passes(container:&Path,accepts:Accepts)->bool{
+    let blob=||->io::Result<Option<Vec<u8>>>{
+        let Some((_,version))=latest(container)? else{return Ok(None);};
+        let blob=version.join("0");
+        let metadata=plain(&blob)?;
+        if !metadata.is_file()||metadata.len()>LOOKED_INTO_MAX{return Ok(None);}
+        fs::read(blob).map(Some)
+    };
+    blob().ok().flatten().is_some_and(|blob|accepts(&blob))
+}
+/// Removes each kept container `name` under `saves` that `accepts` does not let through any more: the
+/// title starts without it, as it did before anything was kept.
+fn drop_unless(saves:&Path,name:&str,accepts:Accepts)->io::Result<()>{
+    match plain(saves){Err(error) if error.kind()==io::ErrorKind::NotFound=>return Ok(()),Err(error)=>return Err(error),Ok(_)=>{}}
+    for user in directories(saves)?{for service in directories(&user)?{
+        let kept=container_dir(&service,name);
+        match plain(&kept){Err(error) if error.kind()==io::ErrorKind::NotFound=>continue,Err(error)=>return Err(error),Ok(_)=>{}}
+        if !passes(&kept,accepts){
+            tracing::info!(name,"preferences: a kept container holds something it may not; it starts anew");
+            fs::remove_dir_all(&kept)?;
+        }
+    }}
+    Ok(())
+}
+fn seed_inner(source_saves:&Path,target_saves:&Path,name:&str,preserve:bool,accepts:Option<Accepts>)->io::Result<()>{
     if name.is_empty()||name.len()>96||!name.bytes().all(|byte|byte.is_ascii_alphanumeric()||matches!(byte,b'_'|b'-')){return Err(bad("invalid preference container name"));}
     match plain(source_saves){Err(error) if error.kind()==io::ErrorKind::NotFound=>return Ok(()),Err(error)=>return Err(error),Ok(_)=>{}}
     for user in directories(source_saves)?{for service in directories(&user)?{
@@ -80,6 +114,7 @@ fn seed_inner(source_saves:&Path,target_saves:&Path,name:&str,preserve:bool)->io
                 Err(error)=>return Err(error),
             }
         }
+        if accepts.is_some_and(|accepts|!passes(&source,accepts)){continue;}
         copy_container(&source,&target,name)?;
     }}
     Ok(())
@@ -147,9 +182,62 @@ fn seed_inner(source_saves:&Path,target_saves:&Path,name:&str,preserve:bool)->io
     #[test]
     fn persistent_preference_policy_rejects_paths_duplicates_and_relative_roots() {
         let fixture = Scratch::new();
-        for text in ["1234ABCD:../Player", "1234ABCD:Preferences;1234abcd:Preferences", "12:Preferences"] {
+        for text in ["1234ABCD:../Player", "1234ABCD:Preferences;1234abcd:Preferences", "12:Preferences", "1234ABCD:Player=", "1234ABCD:Player=1,x", "1234ABCD:Player=1;1234ABCD:Player"] {
             assert!(policy::Policy::new(fixture.0.clone(), text).is_err());
         }
         assert!(policy::Policy::new("relative".into(), "1234ABCD:Preferences").is_err());
+    }
+
+    const AGREED: &str = "1234ABCD:Preferences;1234ABCD:Player=190,200,1120";
+
+    /// The player's agreement as a container `Player`, with `more` in it.
+    fn player(provider: &super::super::Provider, version: u64, more: &[(u32, u32)]) {
+        let pairs: Vec<_> = [(190, 28), (200, 3072)].into_iter().chain(more.iter().copied()).collect();
+        let container = provider.container("Player");
+        fs::create_dir_all(&container.dir).unwrap();
+        commit(&container.dir, version, "Player", "", &[("data", Source::Data(&numbers::tests::list(&pairs)))]).unwrap();
+    }
+
+    #[test]
+    fn what_the_player_agreed_to_online_is_there_at_the_next_online_start() {
+        use super::super::{Provider, read};
+        let fixture = Scratch::new();
+        let policy = policy::Policy::new(fixture.0.join("preferences"), AGREED).unwrap();
+        let start = |run: &str| {
+            policy.bootstrap(None).unwrap();
+            Provider::open_with_preferences(&fixture.0.join(run).join("saves"), Some("service"), policy.provider(0x1234abcd)).unwrap()
+        };
+        let first = start("one");
+        assert!(read(&first.container("Player"), None).is_err(), "the page comes");
+        player(&first, 1, &[(1120, 0)]);
+        for run in ["two", "three"] {
+            let next = start(run);
+            let kept = read(&next.container("Player"), None).unwrap();
+            assert_eq!(kept[0].1, numbers::tests::list(&[(190, 28), (200, 3072), (1120, 0)]));
+        }
+        // Something of a session got into it: it is not kept, and the page comes again.
+        player(&start("four"), 2, &[(77, 5)]);
+        assert!(read(&start("five").container("Player"), None).is_err());
+    }
+
+    #[test]
+    fn a_story_supplies_the_agreement_alone_or_nothing_and_stays_as_it_is() {
+        use super::super::{Provider, read};
+        for (more, taken) in [(&[][..], true), (&[(77, 5)][..], false)] {
+            let fixture = Scratch::new();
+            let source = fixture.0.join("solo");
+            let story = Provider::open_with_preferences(&source.join("1234ABCD/saves"), Some("service"), None).unwrap();
+            player(&story, 3, &[(77, 1)]);
+            // An older version beside it, as a run that was cut off leaves it.
+            let old = story.container("Player").dir;
+            fs::rename(old.join("v3"), old.join("v2")).unwrap();
+            player(&story, 3, more);
+            fs::create_dir_all(old.join("v2")).unwrap();
+            let policy = policy::Policy::new(fixture.0.join("preferences"), AGREED).unwrap();
+            policy.bootstrap(Some(&source)).unwrap();
+            let online = Provider::open_with_preferences(&fixture.0.join("run/saves"), Some("service"), policy.provider(0x1234abcd)).unwrap();
+            assert_eq!(read(&online.container("Player"), None).is_ok(), taken);
+            assert!(old.join("v2").is_dir() && old.join("v3/0").is_file(), "the story's folder is only read");
+        }
     }
 }

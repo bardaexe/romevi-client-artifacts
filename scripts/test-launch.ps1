@@ -150,6 +150,7 @@ try {
         $romevi = @($vars.Keys | Where-Object { $_ -like 'ROMEVI_*' } | Sort-Object)
         $want = @('ROMEVI_LAUNCHER_PIPE', 'ROMEVI_LAUNCHER_SECRET', 'ROMEVI_PREFERENCE_CONTAINERS', 'ROMEVI_PREFERENCES_DIR', 'ROMEVI_SINGLE_PLAYER')
         if (($romevi -join ',') -ne ($want -join ',')) { Fail "single player's ROMEVI_ variables: $($romevi -join ', ')" }
+        if ($vars['ROMEVI_PREFERENCE_CONTAINERS'] -like '*:Player*') { Fail 'single player shares the online container of the terms' }
         if ($vars['ROMEVI_SINGLE_PLAYER'] -ne '1' -or $vars['ROMEVI_LAUNCHER_SECRET'] -ne '(set)') { Fail 'single player''s switch or secret line' }
         if (($r.Lines -join ' ') -like "*$secret*") { Fail '-Check printed the launcher''s secret' }
         if ($r.Lines -notcontains 'framework: none') { Fail "single player names a framework: $($r.Lines -join ' ')" }
@@ -165,6 +166,7 @@ try {
         foreach ($line in 'ROMEVI_ENABLED=1', 'ROMEVI_GAME_MODE=free-roam', "LARP_DATA_DIR=$(Join-Path $pkg 'data-online')", "framework: $dll") {
             if ($r.Lines -notcontains $line) { Fail "online -Check lacks $line" }
         }
+        if (-not @($r.Lines | Where-Object { $_ -like 'ROMEVI_PREFERENCE_CONTAINERS=*;7952987A:Player=190,191,200,1200,*' }).Count) { Fail 'online does not keep what the player agreed to' }
         if (@($r.Lines | Where-Object { $_ -like 'ROMEVI_SINGLE_PLAYER=*' }).Count) { Fail 'online keeps ROMEVI_SINGLE_PLAYER' }
     } finally {
         foreach ($k in $online.Keys) { Remove-Item "env:$k" -ErrorAction SilentlyContinue }
