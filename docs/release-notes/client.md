@@ -7,6 +7,10 @@
 - This game plays on servers of the new version. Older servers can be joined again once their owners have updated.
 - The mouse cursor changes its shape over a server's pages, such as a hand over a link.
 - Moving pages, Home among them, are drawn with the game's own frames.
+- Hits on players and on shared people show the game's own hit marker. Teammates you can't hurt and invincible players show none.
+- Every player on a server sees the same traffic light at the same moment.
+- A server's messages in the game are shown whole.
+- A server's pages can't reach your PC or your home network.
 
 **Fixed**
 - Shots, hits, getting into vehicles and picking things up no longer go missing now and then when several things happen at the same moment.
@@ -14,6 +18,7 @@
 - The rounds a server gives a player are the rounds their weapon really has, and both stay the same while they shoot and reload.
 - Players can shoot at each other whatever character they play.
 - A script that makes a car and puts the player in it at once seats them every time.
+- Rockstar's page of terms no longer comes back each time you join a server. You agree once.
 
 **Good to know**
 - The first start after this update takes long: the game prepares its shaders anew. Let it run, you can leave the PC meanwhile. Later starts are quick again.
