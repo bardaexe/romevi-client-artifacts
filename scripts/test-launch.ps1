@@ -249,3 +249,5 @@ try {
 } finally {
     Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 }
+# Every check passed (a failed one throws). The pretend program's own exit code is not this script's.
+exit 0
