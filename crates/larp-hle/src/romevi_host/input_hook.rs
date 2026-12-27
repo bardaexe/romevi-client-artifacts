@@ -111,7 +111,11 @@ pub(super) fn wheel(delta: i16) {
 /// (bit 0) and the mouse (bit 1), and the cursor's shape; other bits are not
 /// taken.
 fn policy(result: u32) -> (bool, bool, u32) {
-    (result & 1 != 0, result & 2 != 0, (result >> CURSOR_SHIFT) & CURSOR_BITS)
+    (
+        result & 1 != 0,
+        result & 2 != 0,
+        (result >> CURSOR_SHIFT) & CURSOR_BITS,
+    )
 }
 /// One poll: the keys held (virtual key, with the character above bit 8),
 /// the pad, and whether the layer's own menu is open. True while the
@@ -206,8 +210,15 @@ mod tests {
     fn the_cursor_is_the_one_asked_for_or_the_arrow() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{IDC_ARROW, IDC_HAND, IDC_NO};
         assert_eq!(policy(3 | 1 << 8), (true, true, 1));
-        assert_eq!(policy(3 | 0xffff_0000), (true, true, 0), "only its own bits");
-        assert_eq!((shape(0), shape(1), shape(6)), (IDC_ARROW, IDC_HAND, IDC_NO));
+        assert_eq!(
+            policy(3 | 0xffff_0000),
+            (true, true, 0),
+            "only its own bits"
+        );
+        assert_eq!(
+            (shape(0), shape(1), shape(6)),
+            (IDC_ARROW, IDC_HAND, IDC_NO)
+        );
         assert_eq!((shape(7), shape(255)), (IDC_ARROW, IDC_ARROW));
     }
 }

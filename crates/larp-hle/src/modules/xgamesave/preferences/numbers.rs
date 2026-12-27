@@ -18,7 +18,9 @@ const LIST_HEAD: usize = 12;
 const PAIR: usize = 8;
 
 fn number(blob: &[u8], at: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(blob.get(at..at.checked_add(4)?)?.try_into().ok()?))
+    Some(u32::from_le_bytes(
+        blob.get(at..at.checked_add(4)?)?.try_into().ok()?,
+    ))
 }
 
 /// The keys of the pairs in `blob`; `None` when it is anything else.
@@ -36,7 +38,10 @@ fn keys(blob: &[u8]) -> Option<Vec<u32>> {
     if rest.iter().any(|&byte| byte != 0) {
         return None;
     }
-    pairs.chunks_exact(PAIR).map(|pair| number(pair, 0)).collect()
+    pairs
+        .chunks_exact(PAIR)
+        .map(|pair| number(pair, 0))
+        .collect()
 }
 
 /// Whether `blob` is such a list and has no key but `known`.
@@ -52,7 +57,8 @@ pub(super) mod tests {
     pub(in super::super) fn list(pairs: &[(u32, u32)]) -> Vec<u8> {
         const HEADER: usize = 368;
         let mut blob = vec![0; 2012];
-        let mut put = |at: usize, value: u32| blob[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        let mut put =
+            |at: usize, value: u32| blob[at..at + 4].copy_from_slice(&value.to_le_bytes());
         put(HEADER_LENGTH_AT, HEADER as u32);
         put(BLOB_LENGTH_AT, 2012);
         put(HEADER, pairs.len() as u32);
@@ -70,7 +76,10 @@ pub(super) mod tests {
         let known = [190, 200];
         assert!(holds_only(&list(&[(190, 28), (200, 3072)]), &known));
         assert!(holds_only(&list(&[]), &known));
-        assert!(!holds_only(&list(&[(190, 28), (77, 1)]), &known), "a number nobody knows");
+        assert!(
+            !holds_only(&list(&[(190, 28), (77, 1)]), &known),
+            "a number nobody knows"
+        );
     }
 
     #[test]
@@ -86,9 +95,21 @@ pub(super) mod tests {
             blob
         };
         assert!(!holds_only(&changed(0, b'X'), &known));
-        assert!(!holds_only(&changed(372, 4), &known), "another version of the list");
-        assert!(!holds_only(&changed(1900, 1), &known), "something behind the pairs");
-        assert!(!holds_only(&changed(371, 0xFF), &known), "more pairs than there is room for");
-        assert!(!holds_only(&changed(23, 0xFF), &known), "a header past the end");
+        assert!(
+            !holds_only(&changed(372, 4), &known),
+            "another version of the list"
+        );
+        assert!(
+            !holds_only(&changed(1900, 1), &known),
+            "something behind the pairs"
+        );
+        assert!(
+            !holds_only(&changed(371, 0xFF), &known),
+            "more pairs than there is room for"
+        );
+        assert!(
+            !holds_only(&changed(23, 0xFF), &known),
+            "a header past the end"
+        );
     }
 }
