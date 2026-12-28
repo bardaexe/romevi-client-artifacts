@@ -115,6 +115,10 @@ folder's program files.
 
 Carrying ROME VI onto a newer VODKA: [docs/UPDATING-BASE.md](docs/UPDATING-BASE.md).
 
+A run that failed is gone on with by "Re-run failed jobs" or by a new run of the same commit: what is
+built and tested of that very commit already is taken from the earlier run (`scripts/part.py`), and only
+the rest is done. Nothing is published before the tests of its commits passed, on Dev either.
+
 ## License
 
 The game runtime is free software under the GNU General Public License,

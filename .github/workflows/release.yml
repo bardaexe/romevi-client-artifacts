@@ -17,6 +17,15 @@ name: Client release
 # framework is then built, whatever this commit was built with before.
 # No launcher or updater of VODKA's is built or shipped. Patch notes come from the
 # commit messages. Pull requests only build and test. Windows only: the game is.
+#
+# The runtime, the framework and the program that draws pages are built beside each other and beside
+# the tests; the package is made of them and published last. A run that failed is gone on with, by
+# "Re-run failed jobs" or by a new run of the same commit: each job that succeeded leaves its result
+# as a part (scripts/part.py: an artifact that names its commit, the framework's, and checksums), and
+# a job whose part is there already takes it and skips its work. A build promoted to Release is the
+# package its Dev run made, for as long as GitHub keeps it (KEPT_DAYS); after that it is built again.
+# Nothing is published, on Dev either, unless the tests passed for these very commits; publishing a
+# second time changes nothing.
 
 on:
   pull_request:
@@ -37,6 +46,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # How long the package and the note that its tests passed are kept, for its promotion; and the
+  # parts it is made of, for another run after a failure.
+  KEPT_DAYS: 90
+  PART_DAYS: 14
   # The runtimes packaged beside the program (scripts/get-runtimes.ps1). Left out: VODKA's
   # third-party frame-generation unlockers (MFG, DLSSINT8) and the optional Ray Reconstruction.
   RUNTIMES: D3D12,DLSS,Streamline,FSR,XeSS,SDL3
@@ -117,73 +130,397 @@ jobs:
         with:
           name: client-notes
           path: notes.md
+          overwrite: true
 
-  # A build promoted to Release (the same commit, version and framework as the
-  # channel's before) is not built again: the package an earlier run of this commit made is
-  # taken from that run (GitHub keeps a run's files 90 days), checked by its VERSION.txt (the
-  # version, this commit and the framework commit), and published as it is. When no
-  # earlier run has it, the Windows job builds it as usual.
-  reuse:
-    name: Reuse the promoted build
+  # The whole package of an earlier run of this commit, with this version and framework: nothing is
+  # built then.
+  earlier:
+    name: Look for the package
     needs: version
-    if: needs.version.outputs.publish == 'true' && needs.version.outputs.channel != 'dev'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       actions: read
     outputs:
-      reused: ${{ steps.find.outputs.reused }}
+      have: ${{ steps.part.outputs.have }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
       - uses: actions/checkout@v7
-      - id: find
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
         env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
-          FRAMEWORK: ${{ needs.version.outputs.framework }}
-        run: |
-          reused=false
-          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow release.yml --commit "$GITHUB_SHA" --status success --limit 20 --json databaseId --jq '.[].databaseId'); do
-            rm -rf earlier && mkdir earlier
-            gh run download "$id" -R "$GITHUB_REPOSITORY" -n romevi-client-windows -D earlier 2>/dev/null || continue
-            info=$(unzip -p earlier/romevi-game-windows.zip VERSION.txt 2>/dev/null | tr -d '\r') || continue
-            if grep -qxF "ROME VI game client $VERSION" <<<"$info" \
-              && grep -q "^runtime: $GITHUB_SHA " <<<"$info" \
-              && grep -qx "framework: $FRAMEWORK" <<<"$info"; then
-              mv earlier/romevi-game-windows.zip .
-              echo "Version $VERSION is run $id's package: published again, not rebuilt."
-              reused=true
-              break
-            fi
-          done
-          [ "$reused" = true ] || echo "No earlier run of this commit has version $VERSION's package: the Windows job builds it."
-          echo "reused=$reused" >> "$GITHUB_OUTPUT"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find client-package part --input "version=$VERSION" --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
-        if: steps.find.outputs.reused == 'true'
+        if: steps.part.outputs.have == 'true'
         with:
-          name: romevi-client-windows
-          path: romevi-game-windows.zip
+          name: client-package
+          path: part/
           if-no-files-found: error
-      - uses: actions/download-artifact@v8
-        if: steps.find.outputs.reused == 'true'
-        with:
-          name: client-notes
-      - name: Publish on the portal
-        if: steps.find.outputs.reused == 'true'
-        env:
-          PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python3 scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-game-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"
+          retention-days: ${{ env.KEPT_DAYS }}
+          overwrite: true
 
-  windows:
-    name: Windows client
-    needs: [version, reuse]
-    # Skipped when the reuse job published the promoted build.
-    if: ${{ !cancelled() && needs.version.result == 'success' && needs.reuse.outputs.reused != 'true' }}
+  test-runtime:
+    name: Test the runtime
+    needs: version
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find client-runtime-tested part >> "$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true'
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Test the runtime host
+        if: steps.part.outputs.have != 'true'
+        run: cargo test --release --locked -p larp-hle -p larp-loader --lib
+      # launch.ps1 with a pretend package: each options.ini key, features.json, the cache folder, the frame-rate move.
+      - name: Test the launch script
+        if: steps.part.outputs.have != 'true'
+        shell: powershell
+        run: ./scripts/test-launch.ps1
+      - name: Note that this commit passed
+        if: steps.part.outputs.have != 'true'
+        run: python scripts/part.py pack client-runtime-tested part
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-runtime-tested
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
+
+  test-framework:
+    name: Test the framework
+    needs: version
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find client-framework-tested part --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
+      - name: Check out the framework (romevi-server)
+        if: steps.part.outputs.have != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: bardaexe/romevi-server
+          ref: ${{ needs.version.outputs.framework || 'main' }}
+          path: romevi-server
+          ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true'
+        with:
+          workspaces: romevi-server
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Test the framework
+        if: steps.part.outputs.have != 'true'
+        working-directory: romevi-server
+        run: cargo test --locked -p romevi-client -p romevi-script-plugin
+      - name: Note that this commit passed
+        if: steps.part.outputs.have != 'true'
+        run: python scripts/part.py pack client-framework-tested part --input "framework=$FRAMEWORK"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-framework-tested
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
+
+  # Each built part is also kept by what it is built from, so a commit that changes only one of them
+  # builds only that one.
+  runtime:
+    name: Runtime
+    needs: [version, earlier]
+    if: needs.earlier.outputs.have != 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find client-runtime part >> "$GITHUB_OUTPUT"
+      - name: Look for it by what it is built from
+        id: runtime
+        if: steps.part.outputs.have != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            target/release/vodka.exe
+            target/shader-replace
+          key: runtime-romevi-required-${{ hashFiles('apps/**', 'crates/**', 'shaders/**', 'third-party/**', '.cargo/**', '.larp-root', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
+      # rust-toolchain.toml pins the toolchain; rustup installs it on first use. What is compiled is
+      # kept when the build fails too.
+      - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true' && steps.runtime.outputs.cache-hit != 'true'
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+      # dxc (for the replacement shaders) comes from the runner's Windows Kits.
+      - name: Build the runtime
+        if: steps.part.outputs.have != 'true' && steps.runtime.outputs.cache-hit != 'true'
+        run: cargo build --release --locked -p larp --features romevi-required
+      - name: Keep the runtime
+        if: steps.part.outputs.have != 'true' && steps.runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            target/release/vodka.exe
+            target/shader-replace
+          key: runtime-romevi-required-${{ hashFiles('apps/**', 'crates/**', 'shaders/**', 'third-party/**', '.cargo/**', '.larp-root', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Pack it
+        if: steps.part.outputs.have != 'true'
+        run: |
+          # build.rs compiles the replacement shaders below the checkout (not CARGO_TARGET_DIR).
+          test -d target/shader-replace || { echo "::error::no replacement shaders were built"; exit 1; }
+          (cd target && python -m zipfile -c ../shader-replace.zip shader-replace)
+          python scripts/part.py pack client-runtime part target/release/vodka.exe shader-replace.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-runtime
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.PART_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
+
+  framework:
+    name: Framework
+    needs: [version, earlier]
+    if: needs.earlier.outputs.have != 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find client-framework part --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
+      - name: Check out the framework (romevi-server)
+        if: steps.part.outputs.have != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: bardaexe/romevi-server
+          ref: ${{ needs.version.outputs.framework || 'main' }}
+          path: romevi-server
+          ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
+      - uses: Swatinem/rust-cache@v2
+        if: steps.part.outputs.have != 'true'
+        with:
+          workspaces: romevi-server
+          cache-on-failure: true
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - name: Build the framework
+        if: steps.part.outputs.have != 'true'
+        working-directory: romevi-server
+        run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
+      - name: Pack it
+        if: steps.part.outputs.have != 'true'
+        run: |
+          built=romevi-server/target/release
+          python scripts/part.py pack client-framework part "$built/romevi_client.dll" "$built/romevi_script_plugin.dll" --input "framework=$FRAMEWORK"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-framework
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.PART_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
+
+  # The pages (NUI) of a server's resources run in a program of their own beside the game:
+  # romevi-nui.exe, the Servo engine (a long build the first time; cached after), with
+  # GStreamer for their sound and video: the framework's scripts/Get-GStreamer.ps1 downloads
+  # GStreamer's own packages, checks them against its pinned SHA-256 hashes, unpacks them
+  # into a folder (nothing installed) and gathers what the program loads into
+  # target/nui-runtime. When the build fails, what was compiled of it is kept for the next try.
+  pages:
+    name: Program that draws pages
+    needs: [version, earlier]
+    if: needs.earlier.outputs.have != 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Look for it in an earlier run of this commit
+        id: part
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/part.py find client-pages part --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
+      - name: Check out the framework (romevi-server)
+        if: steps.part.outputs.have != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: bardaexe/romevi-server
+          ref: ${{ needs.version.outputs.framework || 'main' }}
+          path: romevi-server
+          ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
+      - name: Look for it by what it is built from
+        id: nui
+        if: steps.part.outputs.have != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            romevi-server/target/release/romevi-nui.exe
+            romevi-server/target/release/romevi-nui-start.exe
+            romevi-server/target/nui-runtime
+          key: nui-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}
+      - name: Restore GStreamer
+        id: gstreamer
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/gstreamer
+          key: gstreamer-${{ hashFiles('romevi-server/scripts/Get-GStreamer.ps1') }}
+      - name: Restore what a failed try compiled
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            romevi-server/target/release/build
+            romevi-server/target/release/deps
+            romevi-server/target/release/.fingerprint
+          key: nui-state-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nui-state-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}-
+      - name: Fetch GStreamer
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        working-directory: romevi-server
+        shell: pwsh
+        run: ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer" -Runtime target/nui-runtime
+      - name: Keep GStreamer
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true' && steps.gstreamer.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/gstreamer
+          key: gstreamer-${{ hashFiles('romevi-server/scripts/Get-GStreamer.ps1') }}
+      - name: Build the program that draws pages
+        id: build
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        working-directory: romevi-server
+        run: cargo build --release --locked -p romevi-nui --features media
+      - name: Keep what a failed try compiled
+        if: failure() && steps.build.outcome == 'failure' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            romevi-server/target/release/build
+            romevi-server/target/release/deps
+            romevi-server/target/release/.fingerprint
+          key: nui-state-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Keep the program
+        if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            romevi-server/target/release/romevi-nui.exe
+            romevi-server/target/release/romevi-nui-start.exe
+            romevi-server/target/nui-runtime
+          key: nui-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}
+      - name: Pack it
+        if: steps.part.outputs.have != 'true'
+        run: |
+          (cd romevi-server/target && python -m zipfile -c ../../pages.zip nui-runtime release/romevi-nui.exe release/romevi-nui-start.exe)
+          python scripts/part.py pack client-pages part pages.zip --input "framework=$FRAMEWORK"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client-pages
+          path: part/
+          if-no-files-found: error
+          retention-days: ${{ env.PART_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
+
+  package:
+    name: Package
+    needs: [version, earlier, runtime, framework, pages]
+    if: needs.earlier.outputs.have != 'true'
     runs-on: windows-latest
     defaults:
       run:
         shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
       - name: Check out the framework (romevi-server)
         uses: actions/checkout@v7
         with:
@@ -191,92 +528,28 @@ jobs:
           ref: ${{ needs.version.outputs.framework || 'main' }}
           path: romevi-server
           ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
-      - name: Read the framework's commit
-        id: framework
-        run: echo "commit=$(git -C romevi-server rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      # rust-toolchain.toml pins each repository's toolchain; rustup installs it on first use.
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v8
         with:
-          workspaces: |
-            .
-            romevi-server
-      # The built runtime, the framework and the NUI host are each kept by what they are built
-      # from, so a run that changes only one of them builds only that one: a framework-only
-      # rebuild skips the runtime's compile, and the NUI host (Servo, a long build) is built only
-      # when it or the session crate it uses changes.
-      - name: Cache the runtime
-        id: runtime
-        uses: actions/cache@v4
+          name: client-runtime
+          path: parts
+      - uses: actions/download-artifact@v8
         with:
-          path: |
-            target/release/vodka.exe
-            target/shader-replace
-          key: runtime-romevi-required-${{ hashFiles('apps/**', 'crates/**', 'shaders/**', 'third-party/**', '.cargo/**', '.larp-root', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
-      - name: Cache the framework
-        id: framework-build
-        uses: actions/cache@v4
+          name: client-framework
+          path: parts
+      - uses: actions/download-artifact@v8
         with:
-          path: |
-            romevi-server/target/release/romevi_client.dll
-            romevi-server/target/release/romevi_script_plugin.dll
-          key: framework-${{ steps.framework.outputs.commit }}
-      # The dev channel skips the tests to ship faster; Release and pull requests run them. Code a cache brought back was tested when it was built.
-      - name: Test the runtime host
-        if: github.ref != 'refs/heads/dev' && steps.runtime.outputs.cache-hit != 'true'
-        run: cargo test --release --locked -p larp-hle -p larp-loader --lib
-      # launch.ps1 with a pretend package: each options.ini key, features.json, the cache folder, the frame-rate move.
-      - name: Test the launch script
-        if: github.ref != 'refs/heads/dev'
-        shell: powershell
-        run: ./scripts/test-launch.ps1
-      - name: Test the framework
-        if: github.ref != 'refs/heads/dev' && steps.framework-build.outputs.cache-hit != 'true'
-        working-directory: romevi-server
-        run: cargo test --locked -p romevi-client -p romevi-script-plugin
-      # dxc (for the replacement shaders) comes from the runner's Windows Kits.
-      - name: Build the runtime
-        if: steps.runtime.outputs.cache-hit != 'true'
-        run: cargo build --release -p larp --features romevi-required
-      - name: Build the framework
-        if: steps.framework-build.outputs.cache-hit != 'true'
-        working-directory: romevi-server
-        run: cargo build --release --locked -p romevi-client -p romevi-script-plugin
-      # The pages (NUI) of a server's resources run in a program of their own beside the game:
-      # romevi-nui.exe, the Servo engine (a long build the first time; cached after), with
-      # GStreamer for their sound and video: the framework's scripts/Get-GStreamer.ps1 downloads
-      # GStreamer's own packages, checks them against its pinned SHA-256 hashes, unpacks them
-      # into a folder (nothing installed) and gathers what the program loads into
-      # target/nui-runtime. A framework commit from before the NUI host has none, and the game
-      # runs without pages; one from before GStreamer builds it without sound and video.
-      - name: Cache the NUI host
-        id: nui
-        uses: actions/cache@v4
-        with:
-          path: |
-            romevi-server/target/release/romevi-nui.exe
-            romevi-server/target/release/romevi-nui-start.exe
-            romevi-server/target/nui-runtime
-          key: nui-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}
-      - name: Cache GStreamer
-        if: steps.nui.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/gstreamer
-          key: gstreamer-${{ hashFiles('romevi-server/scripts/Get-GStreamer.ps1') }}
-      - name: Build the NUI host
-        if: steps.nui.outputs.cache-hit != 'true'
-        working-directory: romevi-server
-        shell: pwsh
+          name: client-pages
+          path: parts
+      - name: Put the parts in place
         run: |
-          if (Test-Path crates/romevi-nui) {
-            if (Test-Path scripts/Get-GStreamer.ps1) {
-              ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer" -Runtime target/nui-runtime
-              cargo build --release --locked -p romevi-nui --features media
-            } else {
-              cargo build --release --locked -p romevi-nui --features engine
-            }
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          python scripts/part.py open parts --part client-runtime --part client-framework --part client-pages --input "framework=$FRAMEWORK"
+          mkdir -p target/release romevi-server/target/release
+          mv parts/vodka.exe target/release/
+          python -m zipfile -e parts/shader-replace.zip target
+          mv parts/*.dll romevi-server/target/release/
+          python -m zipfile -e parts/pages.zip pages
+          mv pages/nui-runtime romevi-server/target/
+          mv pages/*.exe romevi-server/target/release/
       - name: Fetch the runtimes
         shell: pwsh
         run: |
@@ -366,17 +639,53 @@ jobs:
           # the player's saves with the build they replace (romevi-client, src-tauri/src/online/client.rs).
           (cd "$out" && 7z a -tzip ../romevi-game-windows.zip . > /dev/null)
           ls -la romevi-game-windows.zip
+      - name: Pack it for publishing
+        run: python scripts/part.py pack client-package part romevi-game-windows.zip --input "version=$VERSION" --input "framework=$FRAMEWORK"
       - uses: actions/upload-artifact@v7
         with:
-          name: romevi-client-windows
-          path: romevi-game-windows.zip
+          name: client-package
+          path: part/
           if-no-files-found: error
+          retention-days: ${{ env.KEPT_DAYS }}
+          # A second try of this job replaces what the first left.
+          overwrite: true
+
+  publish:
+    name: Publish
+    needs: [version, earlier, test-runtime, test-framework, package]
+    if: >-
+      ${{ !cancelled() && needs.version.outputs.publish == 'true'
+      && needs.test-runtime.result == 'success' && needs.test-framework.result == 'success'
+      && (needs.package.result == 'success' || needs.earlier.outputs.have == 'true') }}
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      FRAMEWORK: ${{ needs.version.outputs.framework }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
       - uses: actions/download-artifact@v8
-        if: needs.version.outputs.publish == 'true'
+        with:
+          name: client-package
+          path: parts
+      - uses: actions/download-artifact@v8
+        with:
+          name: client-runtime-tested
+          path: parts
+      - uses: actions/download-artifact@v8
+        with:
+          name: client-framework-tested
+          path: parts
+      - uses: actions/download-artifact@v8
         with:
           name: client-notes
       - name: Publish on the portal
-        if: needs.version.outputs.publish == 'true'
         env:
           PORTAL_RELEASE_TOKEN: ${{ secrets.PORTAL_RELEASE_TOKEN }}
-        run: python scripts/publish-to-portal.py client "${{ needs.version.outputs.channel }}" windows "${{ needs.version.outputs.version }}" romevi-game-windows.zip --notes notes.md --source "${{ needs.version.outputs.source }}"
+          CHANNEL: ${{ needs.version.outputs.channel }}
+          SOURCE: ${{ needs.version.outputs.source }}
+        run: |
+          python scripts/part.py open parts --part client-package --part client-runtime-tested --part client-framework-tested --input "version=$VERSION" --input "framework=$FRAMEWORK"
+          python scripts/publish-to-portal.py client "$CHANNEL" windows "$VERSION" parts/romevi-game-windows.zip --notes notes.md --source "$SOURCE"
