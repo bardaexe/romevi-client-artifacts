@@ -217,9 +217,11 @@ pub(crate) fn user_unlocked() -> bool {
 }
 
 /// The F10 menu or an external framework's UI (`crate::romevi_host`) has
-/// the input: nothing of it is the world's.
+/// the keyboard: none of the native actions is the world's. A framework with
+/// the mouse alone leaves the keys' actions to the world; the mouse's stay
+/// away from them (`pointer_taken`).
 pub(crate) fn menu_open() -> bool {
-    MENU_OPEN.load(Relaxed) || crate::romevi_host::capturing() || crate::romevi_host::pointer_capturing()
+    MENU_OPEN.load(Relaxed) || crate::romevi_host::capturing()
 }
 
 /// The F10 menu or an external framework's UI has the mouse: neither the
@@ -232,6 +234,29 @@ fn pointer_taken() -> bool {
 /// it is no hotkey).
 fn keys_taken() -> bool {
     MENU_OPEN.load(Relaxed) || crate::romevi_host::capturing()
+}
+
+/// An external framework's UI has the mouse and not the keyboard (a page the
+/// player points at while they walk): as on the title's menus the cursor is
+/// free and its buttons and wheel are not the bindings', while the keys'
+/// bindings and the pad go on.
+fn pointer_only() -> bool {
+    pointer_only_of(
+        MENU_OPEN.load(Relaxed),
+        crate::romevi_host::pointer_capturing(),
+        crate::romevi_host::capturing(),
+    )
+}
+
+/// [`pointer_only`], from whether F10 is open and what the framework has.
+fn pointer_only_of(menu: bool, pointer: bool, keys: bool) -> bool {
+    !menu && pointer && !keys
+}
+
+/// Whether `vk` is the mouse's (a button or a wheel notch) while the mouse
+/// is a menu's or a framework's (`away`): then the bindings do not hear it.
+fn mouse_kept_away(vk: u8, away: bool) -> bool {
+    away && (is_mouse_button(vk) || vk == WHEEL_UP || vk == WHEEL_DOWN)
 }
 
 /// The native look's settings (`crate::mouselook`): `NativeAim` (1, or 0
@@ -1586,7 +1611,8 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     let hwnd = unsafe { wm::GetForegroundWindow() };
     let mut pid = 0;
     unsafe { wm::GetWindowThreadProcessId(hwnd, &mut pid) };
-    if pointer_taken() || keys_taken() || hwnd.is_null() || pid != std::process::id() {
+    let page_points = pointer_only();
+    if (pointer_taken() && !page_points) || keys_taken() || hwnd.is_null() || pid != std::process::id() {
         crate::mouselook::set_captured(hwnd, false);
         crate::mouselook::set_right_stick_override(false);
         crate::mouselook::set_stick_routed(false);
@@ -1604,16 +1630,18 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
         .into_iter()
         .filter(|vk| unsafe { GetAsyncKeyState((*vk).into()) } < 0)
         .fold(0u32, |v, vk| v | 1 << vk);
-    // On the title's menus and map the mouse is theirs (`menumouse`): its
+    // On the title's menus and map the mouse is theirs (`menumouse`), and a
+    // framework's page's while it has the mouse alone (`pointer_only`): its
     // buttons and wheel are not the bindings'. Back in the world, a button
-    // still held from a menu's click does nothing until let go.
+    // still held from a menu's or a page's click does nothing until let go.
     let ui = crate::mouselook::ui_mode();
-    let was_ui = UI_WAS_ON.swap(ui != UiMode::None, Relaxed);
-    if ui != UiMode::None && !was_ui {
+    let mouse_away = ui != UiMode::None || page_points;
+    let was_ui = UI_WAS_ON.swap(mouse_away, Relaxed);
+    if mouse_away && !was_ui {
         forget_buttons();
         *wheel() = Wheel::default();
         crate::native_actions::clear_wheel();
-    } else if ui == UiMode::None && was_ui {
+    } else if !mouse_away && was_ui {
         SWALLOWED.store(physical, Relaxed);
         forget_buttons();
     }
@@ -1624,7 +1652,7 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     let ms = now.duration_since(*START.get_or_init(|| now)).as_millis() as u64;
     let wheel_key = wheel().poll(ms);
     let held = |vk: u8| match vk {
-        _ if ui != UiMode::None && (is_mouse_button(vk) || vk == WHEEL_UP || vk == WHEEL_DOWN) => false,
+        _ if mouse_kept_away(vk, mouse_away) => false,
         WHEEL_UP | WHEEL_DOWN => wheel_key == Some(vk),
         _ if is_mouse_button(vk) => swallowed & (1 << vk) == 0 && (latched(vk) || physical & (1 << vk) != 0),
         _ => key_held(keys, vk),
@@ -1633,7 +1661,9 @@ pub(super) fn sample(keys: &[KeyState]) -> Option<PadState> {
     // Hold `RightStickMouse` (default Alt) under `NativeAim = 1` to temporarily
     // pause 1:1 camera look and steer the 360-degree Right Stick with the mouse
     // (carjacking, lockpicking, fishing; ignores Alt+Enter / Alt+Tab).
-    let unlocked = USER_UNLOCKED.load(Relaxed);
+    // A page with the mouse frees the cursor as F6 does: no look, and no
+    // stick the mouse would steer.
+    let unlocked = USER_UNLOCKED.load(Relaxed) || page_points;
     let rs_mouse_held = ui == UiMode::None
         && !unlocked
         && b.right_stick_mouse != 0
@@ -1992,6 +2022,22 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_framework_with_the_mouse_alone_leaves_the_keys_bindings_and_keeps_the_mouse_s() {
+        // The mouse alone; F10 open or the keyboard too take everything.
+        assert!(pointer_only_of(false, true, false));
+        assert!(!pointer_only_of(true, true, false));
+        assert!(!pointer_only_of(false, true, true));
+        assert!(!pointer_only_of(false, false, false));
+        assert!(!pointer_only_of(false, false, true));
+        // Then a key's binding is heard and a button's or the wheel's is not.
+        assert!(!mouse_kept_away(b'W', true));
+        for vk in [1, 2, 4, 5, 6, WHEEL_UP, WHEEL_DOWN] {
+            assert!(mouse_kept_away(vk, true), "{vk}");
+            assert!(!mouse_kept_away(vk, false), "{vk}");
+        }
+    }
 
     #[test]
     fn only_stable_readable_outside_saves_replace_the_bindings() {
