@@ -15,7 +15,8 @@
 //!
 //! The result says who has the input: bit 0 the framework has the keyboard
 //! (the title gets no keys or pad), bit 1 it has the mouse (the title's
-//! camera rests and the cursor shows). Bits 8 to 15 are the cursor's shape
+//! camera rests and the cursor shows; with bit 1 alone the title keeps the
+//! keys and the pad, `mnk::pointer_only`). Bits 8 to 15 are the cursor's shape
 //! while it has the mouse ([`cursor`]); other bits are not taken.
 //! `input.flags`: bit 0 the layer's own menu is open, bit 1 the window is not
 //! in front; with either the framework should take nothing.
