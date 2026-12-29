@@ -74,12 +74,12 @@ jobs:
       source: ${{ steps.pick.outputs.source }}
       framework: ${{ steps.pick.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       # The framework's newest commit, for a new build's source (the build job checks it out).
       - name: Read the framework's commit (romevi-server)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bardaexe/romevi-server
           ref: ${{ inputs.framework || 'main' }}
@@ -118,7 +118,7 @@ jobs:
           [ -n "$channel" ] && [ -z "$(value have)" ] && publish=true
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "Client $(value version) (${channel:-not published}, publish: $publish), from $source"
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       # The notes are the ones each commit's message carries (AGENTS.md, Patch notes).
@@ -126,7 +126,7 @@ jobs:
         run: |
           python scripts/release-notes.py "ROME VI game client" "${{ steps.pick.outputs.version }}" "${{ steps.pick.outputs.previous }}" docs/release-notes/client.md > notes.md
           cat notes.md
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-notes
           path: notes.md
@@ -147,8 +147,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Look for it in an earlier run of this commit
@@ -156,7 +156,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/part.py find client-package part --input "version=$VERSION" --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.part.outputs.have == 'true'
         with:
           name: client-package
@@ -179,8 +179,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Look for it in an earlier run of this commit
@@ -188,7 +188,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/part.py find client-runtime-tested part >> "$GITHUB_OUTPUT"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.part.outputs.have != 'true'
         with:
           cache-on-failure: true
@@ -204,7 +204,7 @@ jobs:
       - name: Note that this commit passed
         if: steps.part.outputs.have != 'true'
         run: python scripts/part.py pack client-runtime-tested part
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-runtime-tested
           path: part/
@@ -227,8 +227,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Look for it in an earlier run of this commit
@@ -238,13 +238,13 @@ jobs:
         run: python scripts/part.py find client-framework-tested part --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
       - name: Check out the framework (romevi-server)
         if: steps.part.outputs.have != 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bardaexe/romevi-server
           ref: ${{ needs.version.outputs.framework || 'main' }}
           path: romevi-server
           ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.part.outputs.have != 'true'
         with:
           workspaces: romevi-server
@@ -257,7 +257,7 @@ jobs:
       - name: Note that this commit passed
         if: steps.part.outputs.have != 'true'
         run: python scripts/part.py pack client-framework-tested part --input "framework=$FRAMEWORK"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-framework-tested
           path: part/
@@ -283,8 +283,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Look for it in an earlier run of this commit
@@ -295,7 +295,7 @@ jobs:
       - name: Look for it by what it is built from
         id: runtime
         if: steps.part.outputs.have != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             target/release/vodka.exe
@@ -303,7 +303,7 @@ jobs:
           key: runtime-romevi-required-${{ hashFiles('apps/**', 'crates/**', 'shaders/**', 'third-party/**', '.cargo/**', '.larp-root', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml') }}
       # rust-toolchain.toml pins the toolchain; rustup installs it on first use. What is compiled is
       # kept when the build fails too.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.part.outputs.have != 'true' && steps.runtime.outputs.cache-hit != 'true'
         with:
           cache-on-failure: true
@@ -314,7 +314,7 @@ jobs:
         run: cargo build --release --locked -p larp --features romevi-required
       - name: Keep the runtime
         if: steps.part.outputs.have != 'true' && steps.runtime.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             target/release/vodka.exe
@@ -327,7 +327,7 @@ jobs:
           test -d target/shader-replace || { echo "::error::no replacement shaders were built"; exit 1; }
           (cd target && python -m zipfile -c ../shader-replace.zip shader-replace)
           python scripts/part.py pack client-runtime part target/release/vodka.exe shader-replace.zip
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-runtime
           path: part/
@@ -351,8 +351,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Look for it in an earlier run of this commit
@@ -362,13 +362,13 @@ jobs:
         run: python scripts/part.py find client-framework part --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
       - name: Check out the framework (romevi-server)
         if: steps.part.outputs.have != 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bardaexe/romevi-server
           ref: ${{ needs.version.outputs.framework || 'main' }}
           path: romevi-server
           ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.part.outputs.have != 'true'
         with:
           workspaces: romevi-server
@@ -383,7 +383,7 @@ jobs:
         run: |
           built=romevi-server/target/release
           python scripts/part.py pack client-framework part "$built/romevi_client.dll" "$built/romevi_script_plugin.dll" --input "framework=$FRAMEWORK"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-framework
           path: part/
@@ -413,8 +413,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Look for it in an earlier run of this commit
@@ -424,7 +424,7 @@ jobs:
         run: python scripts/part.py find client-pages part --input "framework=$FRAMEWORK" >> "$GITHUB_OUTPUT"
       - name: Check out the framework (romevi-server)
         if: steps.part.outputs.have != 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bardaexe/romevi-server
           ref: ${{ needs.version.outputs.framework || 'main' }}
@@ -433,7 +433,7 @@ jobs:
       - name: Look for it by what it is built from
         id: nui
         if: steps.part.outputs.have != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             romevi-server/target/release/romevi-nui.exe
@@ -443,13 +443,13 @@ jobs:
       - name: Restore GStreamer
         id: gstreamer
         if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/gstreamer
           key: gstreamer-${{ hashFiles('romevi-server/scripts/Get-GStreamer.ps1') }}
       - name: Restore what a failed try compiled
         if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             romevi-server/target/release/build
@@ -464,7 +464,7 @@ jobs:
         run: ./scripts/Get-GStreamer.ps1 -Sdk "$env:RUNNER_TEMP/gstreamer" -Runtime target/nui-runtime
       - name: Keep GStreamer
         if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true' && steps.gstreamer.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ runner.temp }}/gstreamer
           key: gstreamer-${{ hashFiles('romevi-server/scripts/Get-GStreamer.ps1') }}
@@ -480,7 +480,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep what a failed try compiled
         if: failure() && steps.build.outcome == 'failure' && github.event_name != 'pull_request'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             romevi-server/target/release/build
@@ -489,7 +489,7 @@ jobs:
           key: nui-state-${{ hashFiles('romevi-server/crates/romevi-nui/**', 'romevi-server/crates/romevi-session/**', 'romevi-server/Cargo.lock', 'romevi-server/rust-toolchain.toml', 'romevi-server/scripts/Get-GStreamer.ps1') }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Keep the program
         if: steps.part.outputs.have != 'true' && steps.nui.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             romevi-server/target/release/romevi-nui.exe
@@ -501,7 +501,7 @@ jobs:
         run: |
           (cd romevi-server/target && python -m zipfile -c ../../pages.zip nui-runtime release/romevi-nui.exe release/romevi-nui-start.exe)
           python scripts/part.py pack client-pages part pages.zip --input "framework=$FRAMEWORK"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-pages
           path: part/
@@ -522,26 +522,26 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Check out the framework (romevi-server)
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bardaexe/romevi-server
           ref: ${{ needs.version.outputs.framework || 'main' }}
           path: romevi-server
           ssh-key: ${{ secrets.ROMEVI_SERVER_DEPLOY_KEY }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-runtime
           path: parts
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-framework
           path: parts
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-pages
           path: parts
@@ -564,7 +564,7 @@ jobs:
           # launcher's runtimes list (verify, repair, the optional installs).
           ./scripts/get-runtimes.ps1 -Manifest package/bin/runtimes.json -Components ($env:RUNTIMES -split ',') -Optional ($env:OPTIONAL_RUNTIMES -split ',')
       # The licenses of the libraries each program is built with (THIRD-PARTY-LICENSES).
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-about
       - name: List the libraries' licenses
@@ -649,7 +649,7 @@ jobs:
           ls -la romevi-game-windows.zip
       - name: Pack it for publishing
         run: python scripts/part.py pack client-package part romevi-game-windows.zip --input "version=$VERSION" --input "framework=$FRAMEWORK"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: client-package
           path: part/
@@ -670,23 +670,23 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       FRAMEWORK: ${{ needs.version.outputs.framework }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-package
           path: parts
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-runtime-tested
           path: parts
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-framework-tested
           path: parts
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: client-notes
       - name: Publish on the portal
