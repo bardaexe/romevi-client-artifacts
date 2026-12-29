@@ -1,34 +1,27 @@
 **New**
-- ROME VI opens over the game: your friends, messages, servers, settings and support, with one key or both sticks of a controller.
-- When a server is gone, the game waits a while for it and then tells you why it leaves.
-- When the game stops responding, its log says where it stood, so the cause can be found.
+- Servers can choose mods that everyone on them has. You see all of them before you join, and allow all of them or do not join. A mod that is a program is marked "Risky": it runs with all your rights on your PC, and ROME VI cannot check that it is safe. A changed program is asked about again.
+- A server's page can have your mouse while you go on walking and driving with the keyboard.
+- Joining a server, going from one to another and leaving show the camera pulling out into the sky and the game's own loading screen. On a server the camera then comes down where you spawn.
+- On servers that give you characters, the key that switches characters in the story shows yours, on the game's own switch, each with a portrait.
+- On servers the phone is yours: Settings and Fitness show your own name and a portrait of your character, and the Gallery and the wallpapers have nothing of Lucia and Jason.
+- Apps of a server open on the phone's own screen. You use them with the phone's buttons, the keyboard or the mouse.
+- Several options at one thing or person each have their own button. On a person you hold the game's focus button to see them; on cars, objects and places they are there at once.
 
-**Improved**
-- This game plays on servers of the new version. Older servers can be joined again once their owners have updated.
-- The mouse cursor changes its shape over a server's pages, such as a hand over a link.
-- Moving pages, Home among them, are drawn with the game's own frames.
-- Hits on players and on shared people show the game's own hit marker. Teammates you can't hurt and invincible players show none.
-- Every player on a server sees the same traffic light at the same moment.
-- Other players move smoothly: they no longer twitch while they stand, bob while they walk, float on stairs, or jump ahead while they run.
-- When a player's game hangs, the people and cars near them go on in another player's game instead of walking or driving on the spot.
-- A server's messages in the game are shown whole.
-- The map marker of a far player or vehicle glides across the map and no longer jumps once a second.
-- A server's pages can't reach your PC or your home network.
-- Crash reports say more about the cause, and no longer contain the name of your Windows user folder.
-
-**Fixed**
-- Shots, hits, getting into vehicles and picking things up no longer go missing now and then when several things happen at the same moment.
-- Shots and hits reach the server in every game.
-- The rounds a server gives a player are the rounds their weapon really has, and both stay the same while they shoot and reload.
-- Players can shoot at each other whatever character they play.
-- Respawning far away no longer drops you through ground that is still loading.
-- The game no longer keeps every particle effect it ever showed in memory.
-- A script that makes a car and puts the player in it at once seats them every time.
-- Rockstar's page of terms no longer comes back each time you join a server. You agree once.
-- Other players' vehicles turn the shortest way when they roll or bank, and one that is put somewhere else is there at once.
+**Better**
+- Joining from single player no longer spends about a minute on getting the game ready.
+- An open pause menu or map no longer stops a join: it closes by itself. If you are dead, falling or in a short scene, the join waits until you can move again.
+- On a server with a character screen the loading screen stays until that screen is there, and you no longer walk around behind it.
+- Your place in single player is no longer kept or sent when you join a server.
+- On servers that are up to date, explosions do the damage of their real type: rockets hit much harder.
+- Contacts and News open on servers, and say that they are empty until the server gives them something.
+- The phone can be put away with a controller while a server's page is on its screen.
+- You see the shots other players fire from cars, motorcycles and boats.
+- Other players' high beams light the road ahead.
+- Street traffic no longer slows down or speeds up when another player's game takes it over.
+- Another player's car no longer knocks over somebody it never hit.
+- Vehicles, people and objects that a server puts somewhere else appear there at once and no longer slide across the map.
+- If your network refuses the fast way of sending, ROME VI joins with the plain one.
+- The game closes less often: sixteen more places where it could stop by itself are guarded, one of them as the loading screen first appears.
 
 **Good to know**
-- The first start after this update takes long: the game prepares its shaders anew. Let it run, you can leave the PC meanwhile. Later starts are quick again.
-- You need the ROME VI launcher 3.0.0 or newer for this update. Older launchers do not offer it.
-- The web access of servers' pages and recordings of the game's picture were tried on Windows only, not on Linux.
-- This is the game build you play servers with from ROME VI's launcher. If you already play in a runtime of your own, such as VODKA, ROME VI is a mod for it too: https://docs.romevi.net/players/other-launchers
+- You can still join servers that have not been updated.
