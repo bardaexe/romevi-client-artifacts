@@ -25,6 +25,8 @@ const SECRET: [u8; 8] = *b"TICKET42";
 const HOME: &str = r"C:\Users\Jo Doe";
 /// What the part of the runtime that is asked last says before it faults itself.
 const NOTED: &str = "the last thing known";
+/// How `mov rax, [rax]`, the instruction that crashes, is encoded.
+const MOV_RAX_FROM_RAX: &str = "48 8b 00";
 /// What a process ends with after an access violation nobody handled.
 const ACCESS_VIOLATION: i32 = 0xC000_0005_u32 as i32;
 
@@ -108,6 +110,14 @@ fn a_real_crash_names_its_thread_and_its_object_and_nothing_private() {
     assert!(words[0].starts_with(&format!("{program}+0x")), "{object}");
     assert_eq!(words[1..3], ["0", "."], "{object}");
     assert!(text.find("#0") < text.find("crashed on thread"));
+    // The code it stopped at, as the program holds it: `mov rax, [rax]`.
+    assert!(
+        line("code at the crash:")
+            .trim_start()
+            .starts_with(&format!("code at the crash: {MOV_RAX_FROM_RAX}")),
+        "{text}"
+    );
+    assert_eq!(text.matches("code at the crash:").count(), 1, "{text}");
     // Last what was asked for, although asking for more faulted.
     assert!(text.find("r14 ->") < text.find(NOTED), "{text}");
     // Nothing of the player's, and not what the object holds.

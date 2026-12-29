@@ -479,6 +479,8 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
     let code = record.ExceptionCode;
     let at = record.ExceptionAddress as usize;
     let p = record.ExceptionInformation;
+    // The CPU refused the instruction at `at`: the first line shows its bytes.
+    let code_shown = code == EXCEPTION_ILLEGAL_INSTRUCTION || code == EXCEPTION_PRIV_INSTRUCTION;
     let detail = if code == EXCEPTION_ACCESS_VIOLATION {
         let kind = match p[0] {
             0 => "read",
@@ -489,7 +491,7 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
     } else if code == CPP_EXCEPTION && record.NumberParameters >= 4 && p[0] == CPP_MAGIC {
         // SAFETY: a live MSVC throw.
         format!(" (C++ {} thrown)", unsafe { thrown(&p) })
-    } else if code == EXCEPTION_ILLEGAL_INSTRUCTION || code == EXCEPTION_PRIV_INSTRUCTION {
+    } else if code_shown {
         // SAFETY: the CPU refused the instruction at `at`, so it fetched it.
         format!(" (code {})", unsafe { instruction_bytes(at) })
     } else {
@@ -562,7 +564,7 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         append_to_log(&text);
         // Its thread and what its registers point at (crash_detail.rs), once the report itself is
         // in the file: a fault here loses only them.
-        let details = crate::crash_detail::lines(context);
+        let details = crate::crash_detail::lines(context, code_shown);
         eprint!("{details}");
         write_to_log(&details);
         if let Some(note) = NOTE.get() {
