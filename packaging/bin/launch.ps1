@@ -61,7 +61,7 @@ $options = [ordered]@{
     hide_pipeline_banner = @{ values = $switch; default_is = 'off' }
     intro                = @{ values = @('default', 'skip', 'play'); default_is = 'skip' }
     game_language        = @{ values = @('default', 'auto', 'en-US', 'fr-FR', 'de-DE', 'it-IT', 'es-ES', 'es-MX', 'pt-BR', 'pt-PT', 'ru-RU', 'pl-PL', 'ko-KR', 'zh-CN', 'zh-TW'); default_is = 'auto' }
-    dlss_preset          = @{ values = @('default', 'M', 'L', 'K', 'J', 'E', 'D', 'C', 'B', 'A'); default_is = 'K' }
+    dlss_preset          = @{ values = @('default', 'M', 'L', 'K', 'J'); default_is = 'K' }
     async_compute        = @{ values = $switch; default_is = 'on' }
     lazy_pipelines       = @{ values = $switch; default_is = 'off' }
     gpu_crash_details    = @{ values = $switch; default_is = 'off' }
@@ -139,6 +139,9 @@ function Read-Option([string]$key, [string]$value) {
     throw "${ini}: $key is $takes; not $value"
 }
 
+# DLSS no longer has these presets: an options.ini that still names one gets the default.
+$retiredDlssPresets = 'A', 'B', 'C', 'D', 'E'
+
 $ini = Join-Path $here 'options.ini'
 $opt = @{}
 foreach ($k in $options.Keys) { $opt[$k] = 'default' }
@@ -154,6 +157,7 @@ if (Test-Path $ini) {
         if ($null -eq $v) { throw "${ini}: not an option: $line" }
         $v = $v.Trim()
         if ($k -eq 'frame_rate') { $oldFrameRate = $v; continue }
+        if ($k -eq 'dlss_preset' -and $retiredDlssPresets -contains $v) { $v = 'default' }
         if (-not $options.Contains($k)) { throw "${ini}: not an option: $line" }
         $opt[$k] = Read-Option $k $v
     }

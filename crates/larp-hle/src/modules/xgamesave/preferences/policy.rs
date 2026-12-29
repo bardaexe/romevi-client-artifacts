@@ -112,12 +112,25 @@ impl Policy {
     }
 }
 
-/// Called once before any title thread, for both single-player and online launches.
-pub(crate) fn configure() -> Result<(), String> {
-    let Some(root) = std::env::var_os("ROMEVI_PREFERENCES_DIR") else { return Ok(()); };
+/// The policy the launch asks for, if it asks for one.
+fn asked() -> Result<Option<Policy>, String> {
+    let Some(root) = std::env::var_os("ROMEVI_PREFERENCES_DIR") else { return Ok(None); };
     let text = std::env::var("ROMEVI_PREFERENCE_CONTAINERS")
         .map_err(|_| "persistent preferences require an explicit container policy")?;
-    let policy = Policy::new(PathBuf::from(root), &text)?;
+    Policy::new(PathBuf::from(root), &text).map(Some)
+}
+
+/// [`settings_file`], also before [`configure`]: what it will be. Makes no folder.
+pub(crate) fn asked_settings_file(title: u32) -> Option<PathBuf> {
+    match POLICY.get() {
+        Some(policy) => policy.settings_file(title),
+        None => asked().ok()??.settings_file(title),
+    }
+}
+
+/// Called once before any title thread, for both single-player and online launches.
+pub(crate) fn configure() -> Result<(), String> {
+    let Some(policy) = asked()? else { return Ok(()); };
     let source = std::env::var_os("ROMEVI_PREFERENCE_SOURCE").map(PathBuf::from);
     policy.bootstrap(source.as_deref())?;
     POLICY.set(policy).map_err(|_| "preference policy already initialized".into())

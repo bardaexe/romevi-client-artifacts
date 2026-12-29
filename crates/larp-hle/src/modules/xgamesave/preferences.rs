@@ -3,7 +3,7 @@
 
 //! Read-only preference bootstrap. This never enumerates or imports Story slots.
 use std::{fs,io::{self,Write},path::{Path,PathBuf}};
-use super::{MANIFEST,container_dir,parse_manifest};
+use super::{BLOB_COUNT,MANIFEST,container_dir,parse_manifest};
 mod numbers;
 pub(crate) mod policy;
 use numbers::holds_only;
@@ -39,16 +39,24 @@ pub(crate) fn copy_file(source:&Path,destination:&Path,limit:u64)->io::Result<()
 fn latest(source:&Path)->io::Result<Option<(u64,PathBuf)>>{
     Ok(directories(source)?.into_iter().filter_map(|path|Some((path.file_name()?.to_str()?.strip_prefix('v')?.parse::<u64>().ok()?,path))).max_by_key(|(number,_)|*number))
 }
+/// The most blobs a preference container has.
+const BLOBS_MAX:usize=32;
+/// The size of `layout::BLOB_COUNT`, a u32.
+const BLOB_COUNT_BYTES:u64=4;
 fn copy_container(source:&Path,destination:&Path,name:&str)->io::Result<()>{
     let Some((number,version))=latest(source)? else{return Ok(());};
     let manifest=version.join(MANIFEST);
     if !plain(&manifest)?.is_file()||plain(&manifest)?.len()>16384{return Err(bad("preference manifest limit"));}
     let bytes=fs::read(&manifest)?;
     if bytes.len()>16384{return Err(bad("preference manifest limit"));}
-    let names=parse_manifest(&bytes).ok_or_else(||bad("invalid preference manifest"))?;
-    if names.first().map(String::as_str)!=Some(name)||names.len()>34{return Err(bad("preference container identity mismatch"));}
+    let kept=parse_manifest(&bytes).ok_or_else(||bad("invalid preference manifest"))?;
+    let blobs=kept.blobs.len();
+    if kept.name!=name||blobs>BLOBS_MAX{return Err(bad("preference container identity mismatch"));}
+    // A version written since VODKA 0.9 also says how many blobs it has.
+    let count=version.join(BLOB_COUNT);
+    let counted=match plain(&count){Ok(_)=>true,Err(error) if error.kind()==io::ErrorKind::NotFound=>false,Err(error)=>return Err(error)};
     let mut total=0u64;
-    for index in 0..names.len()-2{
+    for index in 0..blobs{
         let metadata=plain(&version.join(index.to_string()))?;
         total=total.checked_add(metadata.len()).ok_or_else(||bad("preference size overflow"))?;
         if !metadata.is_file()||total>1024*1024{return Err(bad("preference container limit"));}
@@ -57,7 +65,8 @@ fn copy_container(source:&Path,destination:&Path,name:&str)->io::Result<()>{
     // create_dir/create_new refuse reuse; the original versions remain untouched.
     fs::create_dir_all(destination)?;
     let target=destination.join(format!("v{number}"));fs::create_dir(&target)?;
-    for index in 0..names.len()-2{copy_file(&version.join(index.to_string()),&target.join(index.to_string()),1024*1024)?;}
+    for index in 0..blobs{copy_file(&version.join(index.to_string()),&target.join(index.to_string()),1024*1024)?;}
+    if counted{copy_file(&count,&target.join(BLOB_COUNT),BLOB_COUNT_BYTES)?;}
     copy_file(&manifest,&target.join(MANIFEST),16384)
 }
 pub(crate) fn seed(source_saves:&Path,target_saves:&Path,name:&str)->io::Result<()>{
@@ -172,7 +181,7 @@ fn seed_inner(source_saves:&Path,target_saves:&Path,name:&str,preserve:bool,acce
         assert_eq!(fs::read(policy.settings_file(0x1234abcd).unwrap()).unwrap(), b"changed F10");
         assert_eq!(read(&second.container("Preferences"), None).unwrap()[0].1, b"updated keys");
         assert!(read(&second.container("Player"), None).is_err());
-        assert_eq!(second.containers().iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["Preferences"]);
+        assert_eq!(second.summaries().iter().map(|kept| kept.name.as_str()).collect::<Vec<_>>(), ["Preferences"]);
         assert_eq!(read(&provider.container("Player"), None).unwrap()[0].1, b"solo mission");
         assert_eq!(read(&provider.container("Preferences"), None).unwrap()[0].1, b"solo keys");
         assert!(policy.provider(0x98765432).is_none());

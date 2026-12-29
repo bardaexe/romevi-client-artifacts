@@ -123,6 +123,9 @@ try {
         if ((Get-Launch @($c[0])).Vars.ContainsKey($c[1])) { Fail "$($c[0]) set $($c[1])" }
     }
 
+    # A DLSS preset NVIDIA removed is the default, never a stopped launch.
+    if ((Get-Launch @('dlss_preset = E')).Vars.ContainsKey('LARP_DLSS_PRESET')) { Fail 'dlss_preset = E set LARP_DLSS_PRESET' }
+
     # The arguments.
     $got = Get-Launch @('stream_budget = 2000', 'card_budget = 6000', 'intro = play')
     if ($got.Args -notlike '*--stream-budget 2000 --card-budget 6000 --') { Fail "arguments: $($got.Args)" }

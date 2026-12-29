@@ -7,7 +7,8 @@
 //! not start, the pads come from XInput (`super::host`). The keyboard is
 //! read as with XInput (`host::keys`).
 //!
-//! One thread owns SDL. It starts it, then every [`TICK`] updates the pads,
+//! One thread owns SDL. It starts it, then every [`TICK`] ([`IDLE_TICK`] while
+//! no pad is open) updates the pads,
 //! opens those that came and closes those that went, writes each slot's
 //! state into a snapshot, and applies the motor speeds the title asked for.
 //! [`Sdl::pad`] reads the snapshot and never calls SDL. Pads take the lowest
@@ -37,14 +38,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::{
-    A, B, DOWN, KeyState, LEFT, LEFT_SHOULDER, LEFT_STICK, MENU, PADS, Packets, PadState, RIGHT,
-    RIGHT_SHOULDER, RIGHT_STICK, Rumbler, Source, UP, VIEW, X, Y, host, lock,
+    A, B, DOWN, KeyState, LEFT, LEFT_SHOULDER, LEFT_STICK, MENU, Motors, PADS, Packets, PadState,
+    RIGHT, RIGHT_SHOULDER, RIGHT_STICK, Rumbler, Source, UP, VIEW, X, Y, host, lock,
 };
 
 /// The thread's period. XInput is read at each poll (`super::POLL`, 8 ms);
 /// a snapshot is at most this much older than SDL's state when a poll
 /// reads it.
 const TICK: Duration = Duration::from_millis(1);
+/// The period while no pad is open: only a pad coming is looked for then.
+const IDLE_TICK: Duration = Duration::from_millis(16);
 /// How long the hub's start waits for SDL to start before it gives up on it.
 const START_WAIT: Duration = Duration::from_secs(10);
 /// SDL runs a rumble for a duration; the title, as XInput, sets a speed
@@ -100,8 +103,8 @@ const HINTS: [(&CStr, &CStr); 3] = [
 /// Hints that keep SDL away from Sony's pads (its HIDAPI drivers and its
 /// gamepad list), so the layer's own HID reader (`playstation.rs`) owns them:
 /// only that reader sends the title's adaptive-trigger effects, light bar and
-/// PS5 rumble. SDL would otherwise read them first and the HID reader would
-/// stand aside (larpcity/larp's docs: "Not with SDL3.dll").
+/// PS5 rumble. If SDL still lists a PlayStation pad, Auto and Both defer to
+/// SDL while Native prefers a reporting HID pad.
 const PS_TO_HID_HINTS: [(&CStr, &CStr); 3] = [
     (c"SDL_JOYSTICK_HIDAPI_PS4", c"0"),
     (c"SDL_JOYSTICK_HIDAPI_PS5", c"0"),
@@ -111,11 +114,22 @@ const PS_TO_HID_HINTS: [(&CStr, &CStr); 3] = [
     ),
 ];
 
-/// Whether Sony's pads go to the HID reader rather than SDL: unless the
-/// PlayStation reader is off (`LARP_DUALSENSE=0`) or `LARP_DS_SDL=1`.
+/// An explicit Native preference takes precedence over an inherited
+/// LARP_DS_SDL=1. Otherwise keep SDL and disabled-reader overrides.
+fn prefer_hid(mode: super::playstation::Mode, sdl_requested: bool) -> bool {
+    use super::playstation::Mode;
+    match mode {
+        Mode::Native => true,
+        Mode::Off => false,
+        Mode::Auto | Mode::Both => !sdl_requested,
+    }
+}
+
 fn ps_pads_to_hid() -> bool {
-    super::playstation::mode() != super::playstation::Mode::Off
-        && !std::env::var("LARP_DS_SDL").is_ok_and(|v| v.trim() == "1")
+    prefer_hid(
+        super::playstation::mode(),
+        std::env::var("LARP_DS_SDL").is_ok_and(|v| v.trim() == "1"),
+    )
 }
 
 type Gamepad = *mut c_void;
@@ -243,6 +257,7 @@ fn is_playstation_name(name: &str) -> bool {
 /// A slot's pad as the poll reads it.
 #[derive(Clone, Copy)]
 struct Snapshot {
+    id: u32,
     state: PadState,
     /// What is down, in [`Packets`]' layout.
     down: u32,
@@ -253,11 +268,30 @@ struct Snapshot {
 }
 
 /// Between the thread and the source.
-struct Shared {
+pub(super) struct Shared {
     pads: Mutex<[Option<Snapshot>; PADS]>,
     /// The motor speeds the title asked for last per slot (low, high) that
     /// the thread has not sent yet.
-    rumble: Mutex<[Option<(u16, u16)>; PADS]>,
+    rumble: Mutex<[Option<Motors>; PADS]>,
+}
+
+impl Shared {
+    pub(super) fn source(self: &Arc<Self>) -> Box<dyn Source> {
+        Box::new(Sdl { shared: self.clone(), packets: Packets::default() })
+    }
+
+    pub(super) fn prompt_pad(&self) -> Option<super::LastInput> {
+        use super::LastInput;
+        let pads = lock(&self.pads);
+        let mut kind = None;
+        for pad in pads.iter().flatten() {
+            if pad.is_playstation {
+                return Some(LastInput::PlayStationPad);
+            }
+            kind = Some(LastInput::Pad);
+        }
+        kind
+    }
 }
 
 /// The source: SDL's pads, the keyboard as with XInput.
@@ -267,13 +301,13 @@ pub(super) struct Sdl {
 }
 
 impl Source for Sdl {
-    fn pad(&mut self, slot: usize) -> Option<PadState> {
+    fn pad(&mut self, slot: usize) -> Option<(PadState, u32)> {
         let Some(pad) = lock(&self.shared.pads)[slot] else {
             self.packets.gone(slot);
             return None;
         };
-        self.packets.read(slot, pad.changes, pad.down, &pad.state);
-        Some(pad.state)
+        self.packets.read(slot, pad.changes, pad.down);
+        Some((pad.state, pad.id))
     }
 
     fn pad_is_playstation(&self, slot: usize) -> bool {
@@ -284,16 +318,19 @@ impl Source for Sdl {
         host::keys()
     }
 
+    fn focused(&self) -> bool {
+        host::focused()
+    }
+
     /// Leaves the speeds for the thread, which owns SDL.
     fn rumbler(&self) -> Rumbler {
         let shared = self.shared.clone();
-        Box::new(move |slot, low, high| lock(&shared.rumble)[slot] = Some((low, high)))
+        Box::new(move |slot, request| lock(&shared.rumble)[slot] = Some(request))
     }
 }
 
-/// Starts SDL on a thread of its own and, once its gamepads run and the pads
-/// there are open, the source over them; why not, when it does not start.
-pub(super) fn start() -> Result<Box<dyn Source>, String> {
+/// Return the shared snapshots after SDL's first enumeration on its own thread.
+pub(super) fn start() -> Result<Arc<Shared>, String> {
     let shared = Arc::new(Shared {
         pads: Mutex::new([None; PADS]),
         rumble: Mutex::new([None; PADS]),
@@ -309,10 +346,7 @@ pub(super) fn start() -> Result<Box<dyn Source>, String> {
     match started.recv_timeout(START_WAIT) {
         Ok(Ok(what)) => {
             tracing::info!("host pads: from {what}");
-            Ok(Box::new(Sdl {
-                shared,
-                packets: Packets::default(),
-            }))
+            Ok(shared)
         }
         Ok(Err(why)) => Err(why),
         Err(RecvTimeoutError::Timeout) => Err(format!(
@@ -338,7 +372,9 @@ fn sdl() -> Result<(Api, String), String> {
             for (name, value) in PS_TO_HID_HINTS {
                 (api.set_hint)(name.as_ptr(), value.as_ptr());
             }
-            tracing::info!("host pads: PlayStation pads left to the HID reader (adaptive triggers, light bar, rumble); LARP_DS_SDL=1 gives them to SDL");
+            tracing::info!(
+                "host pads: asked SDL to leave PlayStation pads to the HID reader (adaptive triggers, light bar, rumble). LARP_DS_SDL=1 selects SDL in Auto or Both mode only"
+            );
         }
         if !(api.init)(SDL_INIT_GAMEPAD) {
             let why = api.error();
@@ -368,7 +404,7 @@ struct Pad {
     name: String,
     raw: Raw,
     /// The speeds being held, and when they were last sent.
-    rumble: Option<((u16, u16), Instant)>,
+    rumble: Option<(Motors, Instant)>,
 }
 
 /// A pad's state as SDL gives it: our button bits, the axes.
@@ -443,6 +479,10 @@ struct Thread<'a> {
     rumble_refused: bool,
 }
 
+fn period<T>(pads: &[Option<T>]) -> Duration {
+    if pads.iter().any(Option::is_some) { TICK } else { IDLE_TICK }
+}
+
 /// The thread that owns SDL: starts it, tells `ready` how it went, then
 /// ticks for as long as the process runs.
 fn run(ready: SyncSender<Result<String, String>>, shared: &Shared) {
@@ -468,7 +508,7 @@ fn run(ready: SyncSender<Result<String, String>>, shared: &Shared) {
         return;
     }
     loop {
-        std::thread::sleep(TICK);
+        std::thread::sleep(period(&thread.pads));
         thread.tick();
     }
 }
@@ -535,6 +575,7 @@ impl Thread<'_> {
             });
             self.changes[slot] = self.changes[slot].wrapping_add(1);
             lock(&self.shared.pads)[slot] = Some(Snapshot {
+                id,
                 state: raw.state(),
                 down: raw.down(),
                 changes: self.changes[slot],
@@ -555,6 +596,7 @@ impl Thread<'_> {
                 pad.raw = raw;
                 self.changes[slot] = self.changes[slot].wrapping_add(1);
                 changed[slot] = Some(Snapshot {
+                    id: pad.id,
                     state: raw.state(),
                     down: raw.down(),
                     changes: self.changes[slot],
@@ -582,11 +624,14 @@ impl Thread<'_> {
             };
             let held = pad
                 .rumble
-                .filter(|(_, sent)| sent.elapsed() >= RUMBLE_RESEND)
-                .map(|(speeds, _)| speeds);
-            let Some(speeds @ (low, high)) = asked[slot].or(held) else {
+                .filter(|(request, sent)| {
+                    request.speeds() == (0, 0) || sent.elapsed() >= RUMBLE_RESEND
+                })
+                .map(|(request, _)| request);
+            let Some(request) = asked[slot].or(held) else {
                 continue;
             };
+            let speeds @ (low, high) = request.speeds();
             let stop = speeds == (0, 0);
             // SAFETY: an open gamepad.
             let sent = unsafe {
@@ -605,7 +650,7 @@ impl Thread<'_> {
                     self.api.error()
                 );
             }
-            pad.rumble = (!stop).then(|| (speeds, Instant::now()));
+            pad.rumble = (!stop).then(|| (request, Instant::now()));
         }
     }
 
@@ -636,6 +681,53 @@ fn pump() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explicit_native_wins_over_sdl_without_changing_other_modes() {
+        use super::super::playstation::Mode;
+        for sdl in [false, true] {
+            assert!(prefer_hid(Mode::Native, sdl));
+            assert!(!prefer_hid(Mode::Off, sdl));
+            assert_eq!(prefer_hid(Mode::Auto, sdl), !sdl);
+            assert_eq!(prefer_hid(Mode::Both, sdl), !sdl);
+        }
+    }
+
+    #[test]
+    fn mapped_pads_are_visible_at_rest_and_follow_hotplug() {
+        use super::super::LastInput;
+        let shared = Arc::new(Shared {
+            pads: Mutex::new([None; PADS]),
+            rumble: Mutex::new([None; PADS]),
+        });
+        let idle = Snapshot { id: 7, state: PadState::default(), down: 0, changes: 1, is_playstation: false };
+        assert_eq!(shared.prompt_pad(), None);
+        lock(&shared.pads)[2] = Some(idle);
+        assert_eq!(shared.prompt_pad(), Some(LastInput::Pad));
+        let mut source = shared.source();
+        let (pad, id) = source.pad(2).unwrap();
+        assert_eq!(id, 7);
+        assert!(!pad.pressed());
+        lock(&shared.pads)[3] = Some(Snapshot { id: 8, is_playstation: true, ..idle });
+        assert_eq!(shared.prompt_pad(), Some(LastInput::PlayStationPad));
+        lock(&shared.pads)[3] = None;
+        assert_eq!(shared.prompt_pad(), Some(LastInput::Pad));
+        lock(&shared.pads)[2] = None;
+        assert_eq!(shared.prompt_pad(), None);
+        assert!(source.pad(2).is_none());
+    }
+
+    #[test]
+    fn only_an_open_pad_is_polled_every_tick() {
+        let mut pads = [None; PADS];
+        assert_eq!(period(&pads), IDLE_TICK);
+        for slot in 0..PADS {
+            pads[slot] = Some(());
+            assert_eq!(period(&pads), TICK);
+            pads[slot] = None;
+        }
+        assert_eq!(period(&pads), IDLE_TICK);
+    }
 
     #[test]
     fn touchpad_click_and_back_both_map_to_view() {

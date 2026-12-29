@@ -7155,6 +7155,7 @@ void comp_main()
         heap_rwtex2d(min(asuint(asfloat(_54.Load<uint>((min((((_118 + 512u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), 999999u))[uint2(_287, _286)] = asfloat(_22369).xxxx;
         uint4 _22390 = asuint(table_cbv(asuint(asfloat(_54.Load<uint>((_126 >> 2u) * 4 + 0))), 5u));
         uint _22391 = _22390.y;
+        uint tile_entry = 0u;
         if (0u == _382)
         {
             uint _22397 = min((((_118 + 384u) >> 5u) << 2u), 2147483584u);
@@ -7223,7 +7224,7 @@ void comp_main()
                     }
                     _22469 = _24222;
                 }
-                uint4 _22470 = WaveActiveBallot(_22448);
+                uint4 _22470 = _22449; // larp#3958: reuse pre-branch ballot
                 uint _22471 = _22470.x;
                 uint _22473 = WaveReadLaneAt(_22469, firstbitlow(_22471));
                 uint _22482 = _22473 + countbits(_22471 & ((WaveGetLaneIndex() >= 32u) ? 4294967295u : ((1u << (WaveGetLaneIndex() & 31u)) - 1u)));
@@ -7270,7 +7271,7 @@ void comp_main()
                             }
                             _22535 = _24221;
                         }
-                        uint4 _22536 = WaveActiveBallot(_22516);
+                        uint4 _22536 = _22517; // larp#3958: reuse pre-branch ballot
                         if (!_22487)
                         {
                             uint _22547 = min(asuint(asfloat(_54.Load<uint>((min((((_118 + 416u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), 999999u);
@@ -7291,12 +7292,12 @@ void comp_main()
             uint _22614 = _22611 ? _22612 : _22183;
             heap_rwtex2d(min(asuint(asfloat(_54.Load<uint>((min((((_118 + 640u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), 999999u))[uint2(_287, _286)] = asfloat(_22614).xxxx;
             heap_rwtex2d(min(asuint(asfloat(_54.Load<uint>((min((((_118 + 544u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), 999999u))[uint2(_287, _286)] = asfloat(_22611 ? _22612 : _22182).xxxx;
-            _92[(_22213 + 2112u) >> 2u] = _22614;
+            tile_entry = _22614;
             heap_rwtex2d(min(asuint(asfloat(_54.Load<uint>((min((((_118 + 480u) >> 5u) << 2u), 2147483584u) >> 2u) * 4 + 0))), 999999u))[uint2(_287, _286)] = asfloat(_239).xxxx;
         }
         uint _22644 = min((((_118 + 576u) >> 5u) << 2u), 2147483584u);
         uint _22649 = min((((_118 + 608u) >> 5u) << 2u), 2147483584u);
-        uint _22651 = (_22213 + 2112u) >> 2u;
+        uint atlas_entry = shadow_rays_tile_entry(tile_entry, _237 << 3u);
         uint _22994;
         uint _22654 = 0u;
         uint _22656 = 0u;
@@ -7308,10 +7309,10 @@ void comp_main()
         for (;;)
         {
             bool _22658 = _22656 == 2u;
-            _22659 = 4294967040u + _92[_22651];
+            _22659 = 4294967040u + atlas_entry;
             bool _22660 = _22656 == 3u;
             bool _22662 = _22656 == 4u;
-            _22663 = 255u < _92[_22651];
+            _22663 = 255u < atlas_entry;
             bool _22666 = _22656 == 5u;
             _22667 = _22391 > _22659;
             bool _22670 = _22656 == 6u;

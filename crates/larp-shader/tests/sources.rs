@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-
 //! `larp_shader::sources` (part of what identifies the translator, and so
 //! of every kept translation's key) holds every source of the crate but the
 //! data entries of the rules by hash and the files only tests compile, each
@@ -75,6 +73,10 @@ fn sources_holds_every_source_but_the_data_entries_once() {
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
+        // (Keyed by a tag of their own: `translation_format::stock_source`.)
+        if name.ends_with("/rr_raw.rs") {
+            continue;
+        }
         let text = std::fs::read_to_string(&path).unwrap();
         let in_sources = listed.contains(text.as_str());
         if text.starts_with(DATA_ENTRIES) {

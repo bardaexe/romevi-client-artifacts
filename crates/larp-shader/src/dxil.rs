@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-
 //! The DXIL program inside a container's `DXIL` (or `STAT`) part.
 //!
 //! ```text

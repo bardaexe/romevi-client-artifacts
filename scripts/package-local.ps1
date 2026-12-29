@@ -149,8 +149,8 @@ if (-not $SkipGame) {
     $placed = Join-Path $bin 'shader-replace'
     if (Test-Path $placed) { Remove-Item -Recurse -Force $placed }
     Copy-Item -Recurse $shaders $placed
-    # Retired replacements (RETIRED in crates/larp-gpu/src/shader_replace.rs) are not shipped.
-    $source = Get-Content -Raw (Join-Path $repo 'crates\larp-gpu\src\shader_replace.rs')
+    # Retired replacements (RETIRED in crates/larp-gpu/src/retired_shaders.rs) are not shipped.
+    $source = Get-Content -Raw (Join-Path $repo 'crates\larp-gpu\src\retired_shaders.rs')
     $retired = [regex]::Match($source, '(?s)const RETIRED.*?\];').Value
     foreach ($name in [regex]::Matches($retired, '"([0-9a-f]{16}\.[a-z]+)"') | ForEach-Object { $_.Groups[1].Value }) {
         Get-ChildItem -Path $placed -Filter "$name.*" -ErrorAction SilentlyContinue | Remove-Item -Force
