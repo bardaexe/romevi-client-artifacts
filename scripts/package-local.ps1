@@ -181,7 +181,7 @@ if ($Runtimes -or -not (Test-Path (Join-Path $bin 'dlss'))) {
 }
 & (Join-Path $PSScriptRoot 'get-runtimes.ps1') -Manifest (Join-Path $bin 'runtimes.json') -Components $components -Optional $optional
 
-foreach ($file in 'bin\larp-multiplayer.exe', 'bin\launch.ps1', 'framework\romevi-client.dll') {
+foreach ($file in 'bin\larp-multiplayer.exe', 'bin\launch.ps1', 'framework\romevi-client.dll', 'framework\romevi-lua.dll') {
     if (-not (Test-Path (Join-Path $Out $file))) { throw "The package has no $file yet: run once without -Skip switches." }
 }
 
