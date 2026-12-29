@@ -2871,6 +2871,10 @@ mod tests {
         let text = "[picture]\nperf_alerts = always\n; keep\n";
         fs::write(&path, text).unwrap();
         load(path.clone());
+        // The options this file lacked are in it now; what stood there stays.
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("[picture]\nperf_alerts = always\n"));
+        assert_eq!((text.matches("\nperf_alerts = ").count(), text.matches("\n; keep\n").count()), (1, 1));
         assert_eq!(advisor::mode(), Mode::Always);
         let press = |action| {
             assert!(input(action, true));
@@ -2889,7 +2893,7 @@ mod tests {
             press(UP); // Leaving the row commits any pending step.
             press(DOWN);
             assert_eq!(advisor::mode(), mode, "{label}");
-            assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("always", label));
+            assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("\nperf_alerts = always\n", &format!("\nperf_alerts = {label}\n")));
             assert!(!QUEUED.load(Ordering::Acquire));
         }
         press(TOGGLE);
@@ -2942,6 +2946,10 @@ mod tests {
         let text = "[picture]\nfirst_person_fov = 91\npanel_scale = 75%\n";
         fs::write(&path, text).unwrap();
         load(path.clone());
+        // The options this file lacked are in it now; what stood there stays.
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("[picture]\nfirst_person_fov = 91\npanel_scale = 75%\n"));
+        assert_eq!(text.matches("\npanel_scale = ").count(), 1);
         let press = |action| {
             assert!(input(action, true));
             input(0, false);
@@ -2965,7 +2973,7 @@ mod tests {
                 press(DOWN);
                 press(UP);
                 assert_eq!(panel_scale(), percent);
-                assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("75%", label));
+                assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("\npanel_scale = 75%\n", &format!("\npanel_scale = {label}\n")));
                 assert!(!QUEUED.load(Ordering::Acquire));
             }
         } else {

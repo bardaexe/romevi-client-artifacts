@@ -1,0 +1,113 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Every option of game build 0.1.33 with the values a player could pick there, and what each stands for.
+resolution: 3840x2400 = 251660640 | 3840x2160 = 251660400 | 2560x1600 = 167773760 | 2560x1440 = 167773600 | 1920x1200 = 125830320 | 1920x1080 = 125830200 | 1680x1050 = 110101530 | 1664x936 = 109052840 | 1280x800 = 83886880 | 1280x720 = 83886800
+display_mode: borderless = 1 | windowed = 0
+hdr: off = 0 | on = 1
+frame_rate: 20 = 20 | 30 = 30 | 40 = 40 | 60 = 60
+upscaler: off = 0 | dlss = 1 | fsr = 2 | xess = 3
+upscaler_mode: native = 1 | ultra quality = 0.77 | quality = 0.6666666666666666 | balanced = 0.58 | performance = 0.5 | ultra performance = 0.3333333333333333
+upscaler_sharpening: off = 0 | 0.1 = 0.1 | 0.2 = 0.2 | 0.3 = 0.3 | 0.4 = 0.4 | 0.5 = 0.5 | 0.6 = 0.6 | 0.7 = 0.7 | 0.8 = 0.8 | 0.9 = 0.9 | 1 = 1
+upscaler_sharpener: rcas = 0 | cas = 1
+ray_reconstruction: off = 0 | on = 1
+frame_generation: off = 0 | 2x = 1 | 3x = 2 | 4x = 3
+frame_generator: dlss = 1 | fsr = 2 | xess = 3
+reflex: off = 0 | on = 1 | boost = 2
+texture_detail: full = 0 | 1 level down = 1 | 2 levels down = 2
+depth_of_field: off = 0 | on = 1
+first_person: off = 0 | on = 1
+vignette: off = 0 | on = 1
+aim_vignette: off = 0 | on = 1
+dark_edges: off = 0 | on = 1
+heat_haze: off = 0 | on = 1
+draw_scale: 20% = 0.2 | 30% = 0.3 | 40% = 0.4 | 50% = 0.5 | 60% = 0.6 | 70% = 0.7 | 80% = 0.8 | 90% = 0.9 | 100% = 1 | 125% = 1.25 | 150% = 1.5
+crowd_density: 0% = 0 | 10% = 0.1 | 25% = 0.25 | 40% = 0.4 | 50% = 0.5 | 65% = 0.65 | 75% = 0.75 | 85% = 0.85 | 100% = 1 | 125% = 1.25 | 150% = 1.5
+traffic_density: 0% = 0 | 10% = 0.1 | 25% = 0.25 | 40% = 0.4 | 50% = 0.5 | 65% = 0.65 | 75% = 0.75 | 85% = 0.85 | 100% = 1 | 125% = 1.25 | 150% = 1.5
+scaling_mode: 1/1 = 0 | 1/2 = 1 | 2/3 = 2 | 3/4 = 3 | 4/5 = 4 | 5/6 = 5 | 7/8 = 6 | 9/10 = 7 | 11/12 = 8 | 14/15 = 9 | 29/30 = 10
+taa: 0 = 0 | 1 = 1 | 2 = 2
+motion_blur: off = 0 | on = 1
+motion_blur_limit: 4 = 4 | 8 = 8 | 12 = 12 | 16 = 16 | 24 = 24 | 32 = 32
+motion_blur_scale: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2
+gamma: 0 = 0 | 1 = 1 | 2 = 2 | 3 = 3 | 4 = 4 | 5 = 5 | 6 = 6 | 7 = 7 | 8 = 8 | 9 = 9 | 10 = 10 | 11 = 11 | 12 = 12 | 13 = 13 | 14 = 14 | 15 = 15 | 16 = 16 | 17 = 17 | 18 = 18 | 19 = 19 | 20 = 20 | 21 = 21 | 22 = 22 | 23 = 23 | 24 = 24 | 25 = 25 | 26 = 26 | 27 = 27 | 28 = 28 | 29 = 29 | 30 = 30
+sync_interval: 1 = 1 | 2 = 2 | 3 = 3 | 4 = 4
+perf_overlay: off = 0 | simple = 1 | advanced = 2
+desired_fps: 30 = 30 | 40 = 40 | 60 = 60
+directional_shadow_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+global_illumination_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+graphics_quality_preset: 0 = 0 | 1 = 1 | 2 = 2 | 3 = 3
+lighting_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+local_shadow_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+mirror_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+particle_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+reflection_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+subsurface_scatter_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+tessellation: low = 0 | medium = 1 | high = 2 | ultra = 3
+texture_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+volumetrics_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+water_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+async_compute_enabled: off = 0 | on = 1
+alpha_transmission: low = 0 | medium = 1 | high = 2 | ultra = 3
+bvh_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+damage_models_enabled: off = 0 | on = 1
+decal_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+decoration_resolution_shift: 0 = 0 | 1 = 1 | 2 = 2 | 3 = 3
+deepsurface_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+directional_screen_space_shadow_quality: 0 = 0 | 1 = 1 | 2 = 2 | 3 = 3
+fur_display_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+grass_lod: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+hair_gpu_memory_budget: low = 0 | medium = 1 | high = 2 | ultra = 3
+hair_simulation_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+lod_scale: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+tex_lod_scale_global: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+tex_lod_scale_mat_high: 0.0625 = 0.0625 | 0.125 = 0.125 | 0.1875 = 0.1875 | 0.25 = 0.25 | 0.375 = 0.375 | 0.5 = 0.5 | 1 = 1
+tex_lod_scale_mat_med: 0.125 = 0.125 | 0.25 = 0.25 | 0.375 = 0.375 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 2 = 2
+tex_lod_scale_mat_low: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+tex_lod_scale_buildings: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+tex_lod_scale_objects: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+tex_lod_scale_hd: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+tex_lod_scale_orphan_hd: 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 4 = 4
+tex_lod_scale_lod: 0.5 = 0.5 | 1 = 1 | 1.5 = 1.5 | 2 = 2 | 3 = 3 | 4 = 4 | 8 = 8
+tex_lod_scale_slod1: 1 = 1 | 2 = 2 | 3 = 3 | 4 = 4 | 6 = 6 | 8 = 8 | 16 = 16
+tex_lod_scale_slod2: 2 = 2 | 4 = 4 | 6 = 6 | 8 = 8 | 12 = 12 | 16 = 16 | 32 = 32
+tex_lod_scale_slod3: 4 = 4 | 8 = 8 | 12 = 12 | 16 = 16 | 24 = 24 | 32 = 32 | 64 = 64
+tex_lod_scale_slod4: 8 = 8 | 16 = 16 | 24 = 24 | 32 = 32 | 48 = 48 | 64 = 64 | 128 = 128
+small_cull_threshold: 0 = 0 | 0.5 = 0.5 | 1 = 1 | 2 = 2 | 4 = 4
+max_tex_upgrades_per_frame: 1 = 1 | 2 = 2 | 5 = 5 | 10 = 10 | 20 = 20 | 40 = 40
+texture_streaming_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+lens_flares_screen_res_div_exponent: 0 = 0 | 1 = 1 | 2 = 2 | 3 = 3 | 4 = 4
+ped_max_texture_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+ped_prop_max_texture_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+pom_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+rt_directional_shadows: low = 0 | medium = 1 | high = 2 | ultra = 3
+rt_local_shadows: low = 0 | medium = 1 | high = 2 | ultra = 3
+rt_lod_light_shadows: off = 0 | on = 1
+rt_dynamic_shadows: off = 0 | on = 1
+shadow_alpha_shadow_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+shadow_alpha_tinted_shadows: off = 0 | on = 1
+shadow_grass_shadows: low = 0 | medium = 1 | high = 2 | ultra = 3
+shadow_long_shadows: off = 0 | on = 1
+shadow_particle_shadows: off = 0 | on = 1
+shadow_soft_shadows: low = 0 | medium = 1 | high = 2 | ultra = 3
+sharpen_intensity: 0 = 0 | 0.25 = 0.25 | 0.5 = 0.5 | 0.75 = 0.75 | 1 = 1 | 1.25 = 1.25 | 1.5 = 1.5 | 2 = 2
+ssro_sample_count: 1 = 1 | 2 = 2 | 4 = 4 | 8 = 8
+transfer_queues_enabled: off = 0 | on = 1
+tree_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+tree_tessellation_enabled: off = 0 | on = 1
+imposter_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+vehicle_lod_bias: -1 = -1 | -0.5 = -0.5 | 0 = 0 | 0.5 = 0.5 | 1 = 1
+vehicle_max_texture_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+vehicle_hd_count: 0 = 0 | 1 = 1 | 2 = 2 | 3 = 3 | 4 = 4 | 6 = 6 | 8 = 8
+volumetrics_lighting_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+volumetrics_raymarch_resolution_unclamped: off = 0 | on = 1
+water_lighting_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+water_reflection_res_x: 256 = 256 | 512 = 512 | 1024 = 1024 | 2048 = 2048
+water_reflection_res_y: 128 = 128 | 256 = 256 | 512 = 512 | 1024 = 1024
+water_reflection_ssr: off = 0 | on = 1
+water_simulation_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+water_surface_wave_sim_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+water_tessellation_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+weapon_max_texture_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+world_height_shadow_quality: 0 = 0 | 1 = 1 | 2 = 2 | 3 = 3
+map_msaa: off = 0 | on = 1
+vrs_enabled: off = 0 | on = 1
+timecycle_quality: low = 0 | medium = 1 | high = 2 | ultra = 3
+manual_mip_bias: -2 = -2 | -1 = -1 | -0.5 = -0.5 | 0 = 0 | 0.5 = 0.5 | 1 = 1

@@ -166,6 +166,8 @@ fn report_what_is_known(
     record: &windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_RECORD,
     context: &CONTEXT,
 ) {
+    #[cfg(test)]
+    report_tests::report_is_done();
     ASKING.set(true);
     let say = |line: &str| {
         if let Some(mut file) = SEH_LOG.get() {
@@ -1950,6 +1952,13 @@ mod report_tests {
     struct CountAllocations;
     thread_local! {
         static ALLOCS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+        /// What [`ALLOCS`] was when the report itself was in the file.
+        static REPORTED: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// The report is in the file: what follows it may allocate and is not counted.
+    pub(super) fn report_is_done() {
+        REPORTED.set(ALLOCS.replace(None));
     }
 
     #[global_allocator]
@@ -2062,7 +2071,11 @@ mod report_tests {
                 // SAFETY: all pointers refer to live records and context above.
                 unsafe { report_unhandled(&info) };
             });
-            assert_eq!(ALLOCS.replace(None), Some(0), "exception {code:#x}");
+            // Nothing follows a report of a full stack or a broken heap.
+            let alone = matches!(code, EXCEPTION_STACK_OVERFLOW | HEAP_CORRUPTION);
+            let (reported, whole) = (REPORTED.take(), ALLOCS.replace(None));
+            let expected = if alone { (None, Some(0)) } else { (Some(0), None) };
+            assert_eq!((reported, whole), expected, "exception {code:#x}");
         }
     }
 

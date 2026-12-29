@@ -698,6 +698,14 @@ mod tests {
         assert_eq!(read(A | B, play), VIEW | MENU);
         assert!(!super::super::f10_open());
         read(0, play);
+        // Without the layer's menu nothing is: the pressed ones are remapped like any other.
+        if !settings::LAYER_MENU {
+            assert_eq!(read(VIEW | MENU, play), A | B);
+            assert!(!super::super::f10_open());
+            assert_eq!(read(VIEW, play), B);
+            std::fs::remove_file(path).unwrap();
+            return;
+        }
         // The real ones are.
         assert_eq!(read(VIEW | MENU, play), 0);
         assert!(super::super::f10_open());

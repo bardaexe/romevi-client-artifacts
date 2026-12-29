@@ -271,6 +271,42 @@ mod tests {
         assert_eq!(file.text(), text);
     }
 
+    /// What the player set in game build 0.1.33 is what this build puts in: every option and value of
+    /// it is known here and stands for the same.
+    #[test]
+    fn a_file_of_build_0_1_33_keeps_every_value() {
+        let options: Vec<(&str, Vec<(&str, f64)>)> = include_str!("options-0.1.33.txt")
+            .lines()
+            .filter(|l| !l.starts_with(';'))
+            .map(|l| {
+                let (key, values) = l.split_once(": ").unwrap();
+                let value = |v: &'static str| v.rsplit_once(" = ").map(|(text, v)| (text, v.parse().unwrap())).unwrap();
+                (key, values.split(" | ").map(value).collect())
+            })
+            .collect();
+        assert_eq!(options.len(), 111);
+        let most = options.iter().map(|(_, values)| values.len()).max().unwrap();
+        for n in 0..most {
+            // Each option at its n-th value, or its last.
+            let set = |values: &[(&'static str, f64)]| values[n.min(values.len() - 1)];
+            let old: String = options.iter().map(|(key, values)| format!("{key} = {}\n", set(values).0)).collect();
+            let mut file = File::parse(&format!("[picture]\n{old}"));
+            for def in definitions().filter(|s| in_file(s)) {
+                file.add_missing(def);
+            }
+            let kept = super::super::options(std::path::Path::new("settings.ini"), &file);
+            for (key, values) in &options {
+                let option = kept.iter().find(|o| o.def.key == *key).unwrap_or_else(|| panic!("{key} is gone"));
+                let (text, value) = set(values);
+                let picked = option.wanted.map(|i| option.def.choices[i].value);
+                // The resolution is the launch's, and no line of the file, in both builds.
+                let from_file = (!option.def.at_launch()).then_some(value);
+                assert_eq!(picked, from_file, "{key} = {text}");
+                assert_eq!(option.def.at_launch(), *key == "resolution", "{key}");
+            }
+        }
+    }
+
     #[test]
     fn a_new_file_starts_at_60_frames_a_second_and_every_other_option_at_default() {
         let text = default_text();
