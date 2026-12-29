@@ -181,7 +181,7 @@ pub fn input(keys: &[u32], pad: Pad, blocked: bool) -> bool {
         width: pointer.2,
         height: pointer.3,
         wheel: WHEEL.swap(0, Ordering::AcqRel),
-        dpi: larp_gpu::overlay::ui_dpi(),
+        dpi: larp_gpu::overlay::external::ui_dpi(),
         spare: 0,
         pad,
     };

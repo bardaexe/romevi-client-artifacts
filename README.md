@@ -4,7 +4,7 @@ ROME VI (Runtime Online Modding Engine VI) is a multiplayer mod: players join a
 dedicated server's free-roam world, and what happens there comes from the
 resources the server owner adds. This repository is the Windows game runtime
 the ROME VI launcher starts. It is a port of
-[VODKA](https://github.com/skuza-oss/vodka) 0.5.5 (by skuza, a fork of `larp`),
+[VODKA](https://github.com/skuza-oss/vodka) 0.9.2 (by skuza, a fork of `larp`),
 with ROME VI's host integration added. VODKA's own README, with its
 attribution and credits, is kept in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md).
 
@@ -13,8 +13,9 @@ credentials. Supply your own copy of the Xbox Series title (build 1.0.2.1).
 
 ## Requirements
 
-- **An NVIDIA GeForce RTX card.** VODKA is built and tested on NVIDIA only;
-  AMD and Intel cards are not supported.
+- **An NVIDIA GeForce RTX card.** AMD Radeon cards from the RX 6000 series on
+  are experimental in VODKA: they may crash, show missing textures or fail to
+  start. Intel cards are not supported.
 - Windows 10 or 11 x64, an x86-64-v3 CPU with AVX2, and a Direct3D 12 driver
   with Shader Model 6.6 and Resource Binding Tier 3. Hardware ray tracing
   needs DXR.
@@ -26,16 +27,16 @@ credentials. Supply your own copy of the Xbox Series title (build 1.0.2.1).
 | --- | --- |
 | Launcher requirement: the `romevi-required` build starts only with the launcher's session (`ROMEVI_LAUNCHER_PIPE`, `ROMEVI_LAUNCHER_SECRET`), online with the framework (`ROMEVI_ENABLED=1`) or, for developers, as the plain game without it (`ROMEVI_SINGLE_PLAYER=1`, `launch.ps1 -SinglePlayer`, saves in `data\`) | `apps/larp/src/run.rs` (`launcher_started`), `packaging/bin/launch.ps1` |
 | The external framework (`romevi-client.dll`) attached through the versioned host ABI before the title starts: bounded reads, entry hooks, call redirects and call replacement inside the verified image | `crates/larp-hle/src/romevi_host.rs`, `romevi_host/abi.rs`, `crates/larp-loader/src/callhook.rs` (`replace_call`) |
-| The framework's UI: text panels and bitmaps drawn by the overlay, keyboard, pointer and wheel routed to it, the game's input paused while it has them | `romevi_host/ui/`, `crates/larp-gpu/src/overlay.rs` and `overlay/bitmap.rs`, `modules/gameinput.rs`, `modules/gameinput/mnk.rs`, `mouselook.rs` |
+| The framework's UI: text panels and bitmaps drawn by the overlay, keyboard, pointer and wheel routed to it, the game's input paused while it has them | `romevi_host/ui/`, `crates/larp-gpu/src/overlay/external.rs` and `overlay/bitmap.rs`, `modules/gameinput.rs`, `modules/gameinput/mnk.rs`, `mouselook.rs` |
 | A fresh save namespace for each online run, per server world; the shader cache stays shared | `romevi_host/storage.rs` |
 | The game's settings (`settings.ini`) kept across online runs, apart from saves | `modules/xgamesave/preferences/`, `modules/xgamesave.rs`, `runtime.rs` |
-| The game's settings changed from the launcher while the game runs: `settings.ini` watched and applied live, `settings.status.json` written beside it; VODKA's F10 menu and F9 key left out (cargo feature `layer-menu`, off), so both keys reach the game and the framework | `crates/larp-hle/src/settings.rs` (`reload`, `apply`, `status_text`), `settings/watch.rs`, `modules/gameinput.rs` |
+| The game's settings changed from the launcher while the game runs: `settings.ini` watched and applied live, `settings.status.json` written beside it; the keys of VODKA's F10 menu, performance panel and alerts left out (cargo feature `layer-menu`, off), so F7, F9, F10 and F11 reach the game and the framework | `crates/larp-hle/src/settings.rs` (`reload`, `apply`, `status_text`), `settings/watch.rs`, `modules/gameinput.rs` |
 | The mouse and keyboard keys changed from the launcher while the game runs: `bindings.ini` watched, in-game edits merged with the file on disk | `modules/gameinput/mnk.rs` (`watch_bindings`, `save_edit`) |
 
 Online (the `romevi-required` build), what would make one player's world
 differ from another's, or run unvetted native code in the game, is off:
 third-party `mods\` DLLs and ASIs, the weather schedule fix
-(`LARP_WEATHER_FIX`) and the crowd and traffic density sliders. VODKA's
+(`LARP_WEATHER_FIX`), the rain fix (`LARP_RAIN_FIX`) and the crowd and traffic density sliders. VODKA's
 built-in ultrawide support stays.
 
 ## Build and test

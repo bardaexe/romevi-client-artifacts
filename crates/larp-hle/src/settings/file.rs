@@ -3,11 +3,13 @@
 
 //! The settings file: an ini of `key = value` lines under `[section]`
 //! headers, with `;` or `#` comments. Kept as its lines, so that a value
-//! changed from the menu replaces its one line and every comment stays.
+//! changed from the menu replaces only the value and every comment stays.
 
-use larp_game::settings::{Page, SETTINGS, Setting, When};
+use larp_game::settings::{Page, Setting, When};
 
 pub(super) struct File {
+    bom: bool,
+    newline: &'static str,
     lines: Vec<String>,
 }
 
@@ -19,15 +21,17 @@ pub(super) struct Entry<'a> {
     pub(super) value: &'a str,
 }
 
-/// A line's key and value, if it is a `key = value` line.
-fn entry(line: &str) -> Option<(&str, &str)> {
-    let t = line.trim();
+/// The key and the byte range of its value, excluding whitespace and comments.
+fn entry(line: &str) -> Option<(&str, std::ops::Range<usize>)> {
+    let t = line.trim_start();
     if t.is_empty() || t.starts_with([';', '#', '[']) {
         return None;
     }
     let (key, value) = t.split_once('=')?;
-    let value = value.split([';', '#']).next().unwrap_or("");
-    Some((key.trim(), value.trim()))
+    let value = value.trim_start();
+    let start = line.len() - value.len();
+    let value = value.split([';', '#']).next()?.trim_end();
+    Some((key.trim(), start..start + value.len()))
 }
 
 /// The section a page's options are in.
@@ -35,12 +39,17 @@ pub(super) fn section(page: Page) -> &'static str {
     match page {
         Page::Picture => "picture",
         Page::Untested => "untested",
+        Page::Controller => "controller",
     }
 }
 
 impl File {
     pub(super) fn parse(text: &str) -> File {
+        let bom = text.starts_with('\u{feff}');
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         File {
+            bom,
+            newline: if text.contains("\r\n") { "\r\n" } else { "\n" },
             lines: text.lines().map(str::to_owned).collect(),
         }
     }
@@ -61,24 +70,23 @@ impl File {
             entry(l).map(|(key, value)| Entry {
                 line: i + 1,
                 key,
-                value,
+                value: &l[value],
             })
         })
     }
 
-    /// `key = value` in place of the key's last line; a key the file does
-    /// not have goes at the end of its section, a section it does not have
-    /// at the end of the file.
+    /// Update the last occurrence in place. Append missing keys to their
+    /// section and missing sections to the end of the file.
     pub(super) fn set(&mut self, key: &str, value: &str, page: Page) {
-        let line = format!("{key} = {value}");
-        if let Some(i) = self
-            .lines
-            .iter()
-            .rposition(|l| entry(l).is_some_and(|(k, _)| k == key))
-        {
-            self.lines[i] = line;
-            return;
+        for line in self.lines.iter_mut().rev() {
+            if let Some((k, range)) = entry(line)
+                && k == key
+            {
+                line.replace_range(range, value);
+                return;
+            }
         }
+        let line = format!("{key} = {value}");
         let header = format!("[{}]", section(page));
         match self.lines.iter().position(|l| l.trim() == header) {
             Some(start) => {
@@ -123,8 +131,9 @@ impl File {
     }
 
     pub(super) fn text(&self) -> String {
-        let mut text = self.lines.join("\n");
-        text.push('\n');
+        let mut text = String::from(if self.bom { "\u{feff}" } else { "" });
+        text.push_str(&self.lines.join(self.newline));
+        text.push_str(self.newline);
         text
     }
 }
@@ -172,7 +181,22 @@ fn comment(s: &Setting) -> [String; 2] {
     if let Some(var) = s.env {
         tail.push_str(&format!(" {var} wins over it."));
     }
-    [format!("; {}. {}", s.label, s.about), format!("; {tail}")]
+    [format!("; {}. {}", told(s.label), told(s.about)), format!("; {tail}")]
+}
+
+/// VODKA's words for an option, without the keys and the menu a build without them does not have
+/// (`super::LAYER_MENU`).
+fn told(words: &str) -> String {
+    if super::LAYER_MENU {
+        return words.to_owned();
+    }
+    [
+        (", the map and F10", " and the map"),
+        (" (F10)", ""),
+        (" (F11 hides it)", ""),
+    ]
+    .into_iter()
+    .fold(words.to_owned(), |words, (menu, without)| words.replace(menu, without))
 }
 
 /// Options a new file sets: the frame-rate cap at 60 frames a second, which
@@ -195,17 +219,18 @@ pub(super) fn default_text() -> String {
 ; file. Unknown keys and values not listed are reported in the log and ignored.
 ",
     );
-    for page in [Page::Picture, Page::Untested] {
+    for page in [Page::Picture, Page::Controller, Page::Untested] {
         out.push('\n');
         match page {
             Page::Picture => out.push_str("; Settings whose effect was read in the title's code.\n"),
+            Page::Controller => out.push_str("; The controller: the DualSense, as the PS5 version has it, and what each\n; button presses while you play.\n"),
             Page::Untested => out.push_str(
                 "; Untested: settings the title reads whose effect on this host is not known. Quality levels:\n\
                  ; low, medium, high, ultra.\n",
             ),
         }
         out.push_str(&format!("[{}]\n", section(page)));
-        for s in SETTINGS.iter().filter(|s| s.page == page && !s.at_launch()) {
+        for s in super::definitions().filter(|s| s.page == page && super::in_file(s)) {
             out.push('\n');
             for line in comment(s) {
                 out.push_str(&line);
@@ -221,6 +246,7 @@ pub(super) fn default_text() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::{LAYER_MENU, definitions, in_file};
 
     #[test]
     fn an_older_file_gets_the_options_added_since_with_their_comments_once() {
@@ -231,7 +257,7 @@ mod tests {
             .map(|l| format!("{l}\n"))
             .collect();
         let mut file = File::parse(&old);
-        let perf = SETTINGS.iter().find(|s| s.key == "perf_overlay").unwrap();
+        let perf = definitions().find(|s| s.key == "perf_overlay").unwrap();
         assert!(file.add_missing(perf));
         let text = file.text();
         assert!(text.contains("\nperf_overlay = default\n"));
@@ -241,7 +267,7 @@ mod tests {
         assert!(at > text.find("[picture]").unwrap() && at < text.find("[untested]").unwrap());
         // Once only; every other option was there already.
         assert!(!file.add_missing(perf));
-        assert!(SETTINGS.iter().filter(|s| !s.at_launch()).all(|s| !file.add_missing(s)));
+        assert!(definitions().filter(|s| in_file(s)).all(|s| !file.add_missing(s)));
         assert_eq!(file.text(), text);
     }
 
@@ -251,13 +277,13 @@ mod tests {
         let file = File::parse(&text);
         let mut seen = 0;
         for e in file.entries() {
-            let s = SETTINGS.iter().find(|s| s.key == e.key).expect(e.key);
+            let s = definitions().find(|s| s.key == e.key).expect(e.key);
             assert!(s.choices.iter().any(|c| c.text == e.value) || e.value == "default", "{}", e.key);
             let starting = if e.key == "frame_rate" { "60" } else { "default" };
             assert_eq!(e.value, starting, "{}", e.key);
             seen += 1;
         }
-        assert_eq!(seen, SETTINGS.iter().filter(|s| !s.at_launch()).count());
-        assert!(!text.contains("F10"));
+        assert_eq!(seen, definitions().filter(|s| in_file(s)).count());
+        assert!(LAYER_MENU || !(text.contains("F10") || text.contains("F11")));
     }
 }

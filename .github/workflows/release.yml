@@ -56,7 +56,7 @@ env:
   # Listed in bin/runtimes.json as optional installs the launcher offers (not packaged).
   OPTIONAL_RUNTIMES: DLSSRR
   # The VODKA release this runtime is ported onto (docs/UPDATING-BASE.md).
-  VODKA_BASE: 0.5.5 (skuza-oss/vodka 8c65543)
+  VODKA_BASE: 0.9.2 (skuza/vodka 330ec30)
   # The game client's version series (major.minor): the patch counts up within it on every new
   # build. Raise it (0.2) to start a new series at .0; a series below a published version is refused.
   VERSION_SERIES: "0.1"
@@ -593,9 +593,9 @@ jobs:
           # build.rs compiles the replacement shaders below the checkout (not CARGO_TARGET_DIR).
           test -d target/shader-replace || { echo "::error::no replacement shaders were built"; exit 1; }
           cp -r target/shader-replace "$out/bin/shader-replace"
-          # Retired replacements (RETIRED in crates/larp-gpu/src/shader_replace.rs) are skipped
+          # Retired replacements (RETIRED in crates/larp-gpu/src/retired_shaders.rs) are skipped
           # by the runtime: not shipped, as VODKA's own packager does.
-          retired=$(sed -n '/^const RETIRED/,/^];/p' crates/larp-gpu/src/shader_replace.rs | grep -o '"[0-9a-f]\{16\}\.[a-z]*"' | tr -d '"')
+          retired=$(sed -n '/^const RETIRED/,/^];/p' crates/larp-gpu/src/retired_shaders.rs | grep -o '"[0-9a-f]\{16\}\.[a-z]*"' | tr -d '"')
           for r in $retired; do rm -f "$out/bin/shader-replace/$r".*; done
           cp romevi-server/target/release/romevi_client.dll "$out/framework/romevi-client.dll"
           cp romevi-server/target/release/romevi_script_plugin.dll "$out/framework/romevi-lua.dll"
@@ -633,6 +633,9 @@ jobs:
           cp crates/larp-gpu/d3d12ma/LICENSE.txt "$out/licenses/D3D12MA-LICENSE.txt"
           cp crates/larp-gpu/d3d12ma/NOTICES.txt "$out/licenses/D3D12MA-NOTICES.txt"
           cp crates/larp-ultrawide/CREDITS.txt "$out/licenses/VI-Ultrawide-CREDITS.txt"
+          # The overlay's fonts and NVIDIA Image Scaling, both inside the program.
+          cp crates/larp-overlay/assets/OFL.txt "$out/licenses/Archivo-OFL.txt"
+          cp crates/larp-gpu/src/nis/LICENSE.txt "$out/licenses/NIS-LICENSE.txt"
           {
             echo "ROME VI game client ${{ needs.version.outputs.version }}"
             echo "runtime: $GITHUB_SHA (on VODKA $VODKA_BASE)"

@@ -24,6 +24,8 @@ Licenses page (https://portal.romevi.net/licenses) says where to get them.
 | Path | License |
 |---|---|
 | `crates/larp-gpu/d3d12ma/` | MIT (`crates/larp-gpu/d3d12ma/LICENSE.txt`) |
+| `crates/larp-gpu/src/nis/` | MIT (`crates/larp-gpu/src/nis/LICENSE.txt`) |
+| `crates/larp-overlay/assets/*.ttf` | SIL OFL 1.1 (`crates/larp-overlay/assets/OFL.txt`) |
 | `third-party/libdeflate-1.27/` | MIT (`third-party/libdeflate-1.27/COPYING`) |
 | `third-party/opus-1.5.2/` | BSD-3-Clause (`third-party/opus-1.5.2/COPYING`) |
 
@@ -40,5 +42,7 @@ licenses, saved beside them. No game files are included.
 "ROME VI" and the ROME VI logos are not licensed by the above. "VODKA" and "larp" are their
 authors' names.
 
-Each source file names its license in its first lines (`SPDX-License-Identifier`);
+Each source file names its license in its first lines (`SPDX-License-Identifier`), except VODKA's
+shader translator (`crates/larp-shader/`, `crates/larp-gpu/src/shader_cache.rs`), kept byte for byte
+and under the same license;
 `scripts/license-map.toml` is this map in the form the check in CI reads.

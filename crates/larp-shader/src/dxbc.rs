@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-
 //! The DXBC container: a header, then a table of FourCC-tagged parts.
 //!
 //! ```text
