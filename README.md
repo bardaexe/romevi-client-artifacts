@@ -119,6 +119,11 @@ A run that failed is gone on with by "Re-run failed jobs" or by a new run of the
 built and tested of that very commit already is taken from the earlier run (`scripts/part.py`), and only
 the rest is done. Nothing is published before the tests of its commits passed, on Dev either.
 
+A build that went out on Release also becomes a GitHub release on the tag `v<version>`
+(`scripts/github-release.py`): the portal's notes, its `romevi-game-windows.zip` and `SHA256SUMS.txt`. When that
+job fails, the portal's release stands: "Re-run failed jobs" makes the GitHub release, and running it again
+is safe. Dev builds get none.
+
 ## License
 
 The game runtime is free software under the GNU General Public License,
