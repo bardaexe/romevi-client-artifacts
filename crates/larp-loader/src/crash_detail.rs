@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What a crash report says beyond the faulting place and its frames: the
-//! thread that crashed, and what the registers' memory refers to.
+//! thread that crashed, the code it was running, and what the registers'
+//! memory refers to.
+//!
+//! When the crash is in a module, the first bytes of the instruction it
+//! stopped at are listed, so code that was changed or damaged can be told
+//! from a fault of the code as built.
 //!
 //! An object is often named only by its first word, its vtable, and a report
 //! whose registers hold bare numbers loses it. For each register that points
@@ -50,6 +55,11 @@ const SHORTEST_HOME: usize = 4;
 /// How a word that is neither zero nor a place in a module is shown.
 const OTHER_WORD: &str = ".";
 
+/// Bytes of code shown from the crashing instruction on: an x86-64
+/// instruction is at most 15 bytes long, and one more shows where the next
+/// begins.
+const CODE_BYTES: usize = 16;
+
 /// The general registers by name, in the order the report lists them.
 fn registers(context: &CONTEXT) -> [(&'static str, u64); 16] {
     [
@@ -72,9 +82,13 @@ fn registers(context: &CONTEXT) -> [(&'static str, u64); 16] {
     ]
 }
 
-/// All of it: the thread, then the registers, a line each.
-pub(crate) fn lines(context: &CONTEXT) -> String {
+/// All of it: the thread, the code at the crash (unless the report's first
+/// line already shows it, `code_shown`), then the registers, a line each.
+pub(crate) fn lines(context: &CONTEXT, code_shown: bool) -> String {
     let mut lines = vec![thread_line()];
+    if !code_shown {
+        lines.extend(code_line(context.Rip, locate_in_module));
+    }
     lines.extend(register_lines(context));
     lines.push(String::new());
     lines.join("\n")
@@ -123,6 +137,28 @@ pub(crate) fn without_home(text: &str, home: &str) -> String {
         }
     }
     text
+}
+
+/// The report's line for the code at `rip`, `locate` naming an address in a
+/// module: none outside modules, nor when the memory there can't be read (on
+/// an execute fault `rip` is the bad address itself).
+fn code_line(rip: u64, locate: impl Fn(u64) -> Option<String>) -> Option<String> {
+    locate(rip)?;
+    let mut bytes = [0u8; CODE_BYTES];
+    let count = read_bytes(usize::try_from(rip).ok()?, &mut bytes);
+    if count == 0 {
+        return None;
+    }
+    Some(format!(
+        "  code at the crash: {}",
+        describe_code(&bytes[..count])
+    ))
+}
+
+/// Bytes of code as the report shows them: two hex digits each, space-separated.
+fn describe_code(bytes: &[u8]) -> String {
+    let shown: Vec<String> = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    shown.join(" ")
 }
 
 /// The report's lines for what the registers point at: one per register
@@ -174,6 +210,20 @@ fn describe_words(words: &[u64], locate: impl Fn(u64) -> Option<String>) -> Stri
 /// Reads up to `out.len()` words at `at`, none past the end of its region:
 /// how many were read (0 when the memory is not committed and readable).
 fn read_words(at: usize, out: &mut [u64]) -> usize {
+    let wanted = readable_bytes(at, size_of_val(out)) / size_of::<u64>() * size_of::<u64>();
+    copy_from(at, out.as_mut_ptr().cast(), wanted) / size_of::<u64>()
+}
+
+/// Reads up to `out.len()` bytes at `at`, none past the end of its region:
+/// how many were read (0 when the memory is not committed and readable).
+fn read_bytes(at: usize, out: &mut [u8]) -> usize {
+    let wanted = readable_bytes(at, out.len());
+    copy_from(at, out.as_mut_ptr(), wanted)
+}
+
+/// How many of the `wanted` bytes at `at` lie in committed, readable memory
+/// before the end of its region (0 when `at` itself is not readable).
+fn readable_bytes(at: usize, wanted: usize) -> usize {
     // SAFETY: a zeroed MEMORY_BASIC_INFORMATION is valid.
     let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
     // SAFETY: reads the address space's bookkeeping, not `at` itself.
@@ -185,20 +235,28 @@ fn read_words(at: usize, out: &mut [u64]) -> usize {
         return 0;
     }
     let region_end = info.BaseAddress as usize + info.RegionSize;
-    let count = (region_end.saturating_sub(at) / size_of::<u64>()).min(out.len());
+    region_end.saturating_sub(at).min(wanted)
+}
+
+/// Copies `count` bytes at `at` into `out`: how many were copied (0 when
+/// the read failed). `out` must hold at least `count` bytes.
+fn copy_from(at: usize, out: *mut u8, count: usize) -> usize {
+    if count == 0 {
+        return 0;
+    }
     let mut got = 0;
-    // SAFETY: into our own buffer of at least `count` words; a read of memory
-    // gone meanwhile fails the call instead of faulting.
+    // SAFETY: into the caller's buffer of at least `count` bytes; a read of
+    // memory gone meanwhile fails the call instead of faulting.
     let read = unsafe {
         ReadProcessMemory(
             GetCurrentProcess(),
             at as *const c_void,
-            out.as_mut_ptr().cast(),
-            count * size_of::<u64>(),
+            out.cast(),
+            count,
             &mut got,
         )
     };
-    if read == 0 { 0 } else { got / size_of::<u64>() }
+    if read == 0 { 0 } else { got }
 }
 
 #[cfg(test)]
@@ -270,13 +328,13 @@ mod tests {
         assert_eq!(line, "  r14 -> title.exe+0x1230 0 . 0 0 0 0 0");
     }
 
-    #[test]
-    fn a_register_on_memory_given_back_has_no_line() {
+    /// The address of a page of our own, already given back.
+    fn page_given_back() -> u64 {
         use windows_sys::Win32::System::Memory::{
             MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree,
         };
         // SAFETY: a page of our own, given back at once; only its address is kept.
-        let page = unsafe {
+        unsafe {
             let page = VirtualAlloc(
                 std::ptr::null(),
                 4096,
@@ -286,7 +344,38 @@ mod tests {
             assert!(!page.is_null());
             assert_ne!(VirtualFree(page, 0, MEM_RELEASE), 0);
             page as u64
-        };
-        assert_eq!(register_line("rdx", page, |_| None), None);
+        }
+    }
+
+    #[test]
+    fn a_register_on_memory_given_back_has_no_line() {
+        assert_eq!(register_line("rdx", page_given_back(), |_| None), None);
+    }
+
+    #[test]
+    fn code_shows_as_hex_bytes() {
+        assert_eq!(
+            describe_code(&[0x48, 0x8b, 0x01, 0x0f, 0x0b]),
+            "48 8b 01 0f 0b"
+        );
+        assert_eq!(describe_code(&[]), "");
+    }
+
+    #[test]
+    fn code_in_a_module_is_listed_up_to_sixteen_bytes() {
+        let code: [u8; 20] = std::array::from_fn(|at| at as u8);
+        let start = code.as_ptr() as u64;
+        let in_module = |at: u64| (at == start).then(|| "title.exe+0x40".to_owned());
+        assert_eq!(
+            code_line(start, in_module).as_deref(),
+            Some("  code at the crash: 00 01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f")
+        );
+        assert_eq!(code_line(start, |_| None), None);
+    }
+
+    #[test]
+    fn code_that_cannot_be_read_has_no_line() {
+        let page = page_given_back();
+        assert_eq!(code_line(page, |_| Some("title.exe+0x40".to_owned())), None);
     }
 }

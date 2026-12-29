@@ -159,10 +159,13 @@ pub fn add_to_crash_reports(note: CrashNote) {
     let _ = NOTE.set(note);
 }
 
-/// Its thread and what its registers point at (crash_detail.rs), then what [`NOTE`] says, once the
+/// Its thread, the code it ran and what its registers point at (crash_detail.rs), then what [`NOTE`] says, once the
 /// report itself is in the file: unlike the report this may allocate, and a fault here loses only
 /// what is left.
-fn report_what_is_known(context: &CONTEXT) {
+fn report_what_is_known(
+    record: &windows_sys::Win32::System::Diagnostics::Debug::EXCEPTION_RECORD,
+    context: &CONTEXT,
+) {
     ASKING.set(true);
     let say = |line: &str| {
         if let Some(mut file) = SEH_LOG.get() {
@@ -170,7 +173,8 @@ fn report_what_is_known(context: &CONTEXT) {
         }
         report_line(&mut SehStderr, line);
     };
-    say(crate::crash_detail::lines(context).trim_end());
+    let code_shown = code_is_named(record.ExceptionCode);
+    say(crate::crash_detail::lines(context, code_shown).trim_end());
     if let Some(note) = NOTE.get() {
         // Several threads may crash at once: each line says whose it is.
         // SAFETY: a plain query of the current thread.
@@ -1073,8 +1077,13 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool, car
         report_details(what, record, context, to_file, card_wait, &mut line);
     });
     if to_file && record.ExceptionCode != EXCEPTION_STACK_OVERFLOW {
-        report_what_is_known(context);
+        report_what_is_known(record, context);
     }
+}
+
+/// Whether the report's first line shows the instruction's bytes: the CPU refused it.
+fn code_is_named(code: i32) -> bool {
+    code == EXCEPTION_ILLEGAL_INSTRUCTION || code == EXCEPTION_PRIV_INSTRUCTION
 }
 
 #[inline(never)]
@@ -1098,7 +1107,7 @@ fn report_details(
         fixed!(2100, " ({kind} {:#x}: {})", p[1], memory_at(p[1]))
     } else if code == CPP_EXCEPTION && record.NumberParameters >= 4 && p[0] == CPP_MAGIC {
         fixed!(2100, " (C++ {} thrown)", thrown(&p))
-    } else if code == EXCEPTION_ILLEGAL_INSTRUCTION || code == EXCEPTION_PRIV_INSTRUCTION {
+    } else if code_is_named(code) {
         fixed!(2100, " (code {})", instruction_bytes(at))
     } else {
         Text::new()
