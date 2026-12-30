@@ -47,6 +47,7 @@
 - The game no longer loses the front for a moment when Home or a server's pages start.
 
 **Good to know**
+- The first start after this update can take much longer than usual, because the game prepares its shaders again. The loading screen stays until that is done. To do it before you play, use **Shaders › Prepare shaders now** in the launcher.
 - You can still join servers that have not been updated.
 - The new settings are in the newest launcher.
 - This version also has improvements to security, so update soon.
