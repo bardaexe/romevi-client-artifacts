@@ -26,6 +26,7 @@
 - Screens in the world that you cannot see take far less of your processor and graphics card, and pages cost less when only a small part of them changes.
 - What a server runs in your game costs less.
 - Portraits of characters in the character switcher, on the phone and in Settings are ready about three times as fast.
+- Changing to another character, and appearing on a server in your clothes, takes seconds less.
 - The panels over the game have the look of Home.
 - The character switcher uses the story's own buttons: hold right on the D-pad to show it, press RB to move on, let go to choose. The button that opens it no longer moves the choice, and the game's help box names the buttons.
 
@@ -43,6 +44,7 @@
 - The game no longer closes when it places the parts of a car that is not fully there yet.
 - If the game ends ROME VI's script, it starts again instead of leaving you in a frozen world.
 - Your cash is no longer counted twice after you join a server.
+- Tips and other texts of the game show your own keys instead of Xbox buttons when you play with mouse and keyboard.
 - Portraits of characters no longer show only hair, a few specks or an empty outline.
 - The game no longer loses the front for a moment when Home or a server's pages start.
 
