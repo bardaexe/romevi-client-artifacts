@@ -129,6 +129,7 @@ Files added by ROME VI (and, for the first host port, AutumnSoftwares):
 - `crates/larp-hle/src/romevi_host/ui/keyboard.rs`
 - `crates/larp-hle/src/settings/watch.rs`
 - `crates/larp-loader/src/crash_detail.rs`
+- `crates/larp-loader/src/crash_turn.rs`
 - `crates/larp-loader/src/stall.rs`
 - `crates/larp-loader/tests/crash_report.rs`
 - `packaging/bin/launch.ps1`

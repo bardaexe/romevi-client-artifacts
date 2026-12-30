@@ -399,8 +399,16 @@ pub(crate) unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i
     EXCEPTION_CONTINUE_SEARCH
 }
 
+/// The thread writing a report of a crash nobody handled (`crash_turn.rs`), 0 for none.
+static REPORTING: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 /// For an unhandled-exception filter: reports the exception that is about
 /// to end the process, and appends it to the crash log.
+///
+/// A second thread that crashes meanwhile waits until the first one's report is written whole,
+/// then writes its own. It writes none if the first one takes longer than the bound
+/// (`crash_turn.rs`), nor does a thread that crashes again while writing. Either way the caller
+/// goes on as before, so the system ends the process.
 ///
 /// # Safety
 /// `info` comes from the system, for an exception being dispatched.
@@ -408,8 +416,24 @@ pub unsafe fn report_unhandled(info: *const EXCEPTION_POINTERS) {
     if ASKING.get() {
         return;
     }
+    // SAFETY: a plain query of the current thread.
+    let thread = unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() };
+    let mut waits = 0;
+    let turn = crate::crash_turn::take(&REPORTING, thread, || {
+        if waits == crate::crash_turn::TURN_WAITS {
+            return false;
+        }
+        waits += 1;
+        // SAFETY: only suspends the current thread.
+        unsafe { windows_sys::Win32::System::Threading::Sleep(crate::crash_turn::TURN_WAIT_MS) };
+        true
+    });
+    if turn != crate::crash_turn::Turn::Mine {
+        return;
+    }
     // SAFETY: forwarded from the caller.
     unsafe { report("unhandled exception", info, true) };
+    crate::crash_turn::give_back(&REPORTING);
 }
 
 /// The bytes at `at` as hex, as many as the longest x86 instruction (15),
