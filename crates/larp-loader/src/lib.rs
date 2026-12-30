@@ -28,6 +28,7 @@ pub mod callhook;
 mod console_insn;
 mod crash;
 mod crash_detail;
+mod crash_turn;
 mod detour;
 pub mod ps5_rumble;
 pub mod vehicle_notch;
